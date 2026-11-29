@@ -147,9 +147,8 @@ compare(
     -3.0,
     [{"wavelength_nm": 1450, "power_mw": 500, "direction": "counter"}],
     "on_off_gain_db",
-    lambda curve, ref: (
-        f"{np.abs(curve - ref).max():.2f} dB off" if curve is not ref else f"{ref.mean():.1f} dB"
-    ),
+    lambda ref: f"{ref.mean():.1f} dB mean",
+    lambda curve, ref: f"{np.abs(curve - ref).max():.2f} dB off",
     "Counter-pump 1450 nm, 500 mW, 100 km, 40 × 100 GHz at −3 dBm",
     "frequency (THz)",
     "on-off gain (dB)",
