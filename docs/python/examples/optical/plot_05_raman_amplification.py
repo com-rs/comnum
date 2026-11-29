@@ -40,6 +40,40 @@ import comnum
 from comnum.plot import BACKGROUND, BLUE, GREY, INK, RUST
 
 # %%
+# The system
+# ----------
+#
+# The hybrid link of this page (``specs/raman_wdm.yaml``): five channels at 32 GBd on a
+# 50 GHz grid, three spans of 100 km of standard fibre, each counter-pumped at 1450 nm
+# through a coupler at its output, then an EDFA that restores the launch power.
+# :func:`comnum.plot.link` draws the link from the parameters the simulation reads.
+fiber = comnum.FiberParams(
+    n_spans=3, span_km=100, alpha_db_km=0.2, d_ps_nm_km=16, gamma_w_km=1.3, nf_db=5
+)
+pump = [{"wavelength_nm": 1450, "power_mw": 500, "direction": "counter"}]
+ax = comnum.plot.link(fiber, {"pumps": pump}, channels=comnum.wdm_grid(5, 50e9), power_dbm=-2.0)
+
+# %%
+# The chain that simulates it: the transmitter builds the comb, the Manakov block
+# propagates it span by span with the power profiles of the pump, and the receiver takes
+# the centre channel back to its symbols. The blocks in blue are the ones that the Raman
+# parameters change.
+#
+# .. mermaid::
+#
+#    flowchart TB
+#        src["source<br/>Gaussian, 32 GBd, 2 pols"] --> tx["wdm_tx<br/>5 × 50 GHz, RRC 0.1"]
+#        tx --> fib["manakov<br/>3 × 100 km<br/>Raman pumps + EDFA"]
+#        fib --> rx["wdm_rx<br/>centre channel, 2 sps"]
+#        rx --> cdc["cdc<br/>dispersion compensation"] --> mf["matched_filter"]
+#        mf --> dec["decimate"] --> sync["frame_sync"] --> snr(["snr_db"])
+#        style fib fill:#2a78d6,color:#fff,stroke:#2a78d6
+#
+# The pump enters through the ``raman`` mapping of the fibre parameters of the
+# ``manakov`` block; the same mapping, given to :func:`comnum.gn_model`, puts the
+# power profiles into the GN model that the last figure compares with.
+
+# %%
 # The power of one channel along a span of 100 km, by direction of pumping.
 span = comnum.FiberParams(span_km=100)
 cases = [
@@ -107,9 +141,6 @@ powers = [-10.0, -6.0, -2.0, 2.0]
 res = link.run(grid={"pump_mw": [0.0, 500.0], "power_dbm": powers}, stop={"max_trials": 4})
 fine = np.linspace(-12, 4, 17)
 freqs = comnum.wdm_grid(5, 50e9)
-fiber = comnum.FiberParams(
-    n_spans=3, span_km=100, alpha_db_km=0.2, d_ps_nm_km=16, gamma_w_km=1.3, nf_db=5
-)
 fig, ax = plt.subplots()
 for pump, color, marker, label in [(0.0, GREY, "s", "EDFA only"),
                                    (500.0, BLUE, "o", "counter-pump 500 mW + EDFA")]:  # fmt: skip

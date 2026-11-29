@@ -8,6 +8,14 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The schematic of an optical link from its parameters, `comnum.plot.link`: the
+  channels, every span with its length and loss, the Raman pumps launched through their
+  couplers (co-propagating at the input, counter-propagating at the output), the EDFA
+  after each span, the way the Raman gain is set. The documentation shows a system
+  before its results: diagrams of the chains and of the data flows (`sphinxcontrib-mermaid`
+  in the docs group, `.. mermaid::` in the guide and in the gallery) open the Raman
+  amplification and Raman gain tutorials, the DVB-S2 and 5G NR pages and the Raman
+  section of the optical guide; the rule is in `docs/ARCHITECTURE.md`, "Diagrams".
 - The Raman response-function models of silica as gain spectra
   (`comnum_channel::optical::raman::RamanResponse`, `RamanGain::model`): `BlowWood` (one
   damped oscillator, Blow & Wood, *IEEE J. Quantum Electron.* 25(12), 1989), `LinAgrawal`

@@ -584,6 +584,12 @@ first; the doctests the last.
   section, between `Raises:` and `Examples:`, of `.. [1] ...` entries numbered in the
   order of first citation, copied from the `# References` of the rustdoc. Methods cite
   nothing: they are rendered on the page of their class.
+- **Diagrams:** a tutorial or a guide section about a system shows the system before
+  its results: the chain or the data flow as a `.. mermaid::` diagram
+  (`sphinxcontrib-mermaid`, rendered in the browser, the palette of `comnum.plot` set
+  in `conf.py`), and an optical link by `comnum.plot.link`, drawn from the parameters
+  the simulation reads so that the figure and the computation cannot disagree. The
+  blocks the page is about are highlighted in blue.
 
 ```toml
 # .cargo/config.toml (local builds)

@@ -26,6 +26,27 @@ import comnum
 from comnum.plot import BLUE, CRIMSON, PAPER, SKY, TEAL
 
 # %%
+# What a receiver meets first
+# ---------------------------
+#
+# Before any data, a terminal finds the cell: it correlates the received samples with the
+# three primary synchronisation sequences, reads the secondary one at the position the
+# primary gives, and the pair is the cell identity. The identity seeds the demodulation
+# reference signals of the data channel, which the channel estimator needs. The
+# functions of this page are the blocks of that chain.
+#
+# .. mermaid::
+#
+#    flowchart TB
+#        num["nr_numerology<br/>μ, Δf, slots, CP"] --> grid["nr_ssb_grid<br/>PSS, SSS, PBCH, DM-RS"]
+#        grid --> mod["nr_ofdm_modulate"] --> ch["channel"]
+#        ch --> det["nr_detect_cell_id<br/>PSS correlation: N<sub>ID</sub><sup>(2)</sup><br/>SSS: N<sub>ID</sub><sup>(1)</sup>"]
+#        det --> id(["cell identity<br/>3 N<sub>ID</sub><sup>(1)</sup> + N<sub>ID</sub><sup>(2)</sup>"])
+#        id --> dmrs["nr_pdsch_dmrs<br/>Gold sequence seeded by the cell"]
+#        dmrs --> est["channel estimation<br/>of the PDSCH"]
+#        style det fill:#2a78d6,color:#fff,stroke:#2a78d6
+
+# %%
 # Numerology
 # ----------
 #

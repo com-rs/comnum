@@ -14,6 +14,8 @@ Function               View
 :func:`psd`            the power spectral density (Welch)
 :func:`curves`         a metric of :class:`comnum.Results` against a variable, with
                        confidence intervals and an optional closed form
+:func:`link`           the schematic of an optical link: the channels, the spans, the
+                       Raman pumps and their couplers, the amplifiers
 =====================  ===============================================================
 
 The colours are named constants of this module (``comnum.plot.BLUE``, ``GREY``, the
@@ -36,18 +38,18 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from comnum._comnum import Frame
+from comnum._comnum import FiberParams, Frame
 from comnum._comnum import psd as _psd
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
-__all__ = ["constellation", "curves", "eye", "psd", "style", "time"]
+__all__ = ["constellation", "curves", "eye", "link", "psd", "style", "time"]
 
 # The palette of the figures of comnum (these functions, the gallery and the
 # documentation): a colour is named, never written as a value.
@@ -439,4 +441,192 @@ def curves(
     ax.set(xlabel=x, ylabel=metric)
     if by is not None:
         ax.legend()
+    return ax
+
+
+# --- the schematic of a link ----------------------------------------------------------
+
+_FIBER_FIELDS = ("alpha_db_km", "d_ps_nm_km", "gamma_w_km", "span_km", "n_spans", "fc_hz", "nf_db")
+_SPEED_OF_LIGHT = 299_792_458.0
+
+
+def _pump_label(pump: Mapping[str, Any]) -> str:
+    """``1450 nm, 500 mW`` from a pump mapping of the ``raman`` parameters."""
+    if "wavelength_nm" in pump:
+        where = f"{pump['wavelength_nm']:g} nm"
+    else:
+        where = f"{pump['frequency_thz']:g} THz"
+    return f"{where}, {pump['power_mw']:g} mW"
+
+
+def _gain_label(raman: Mapping[str, Any]) -> str:
+    """How the Raman gain spectrum is set (the ``gain`` mapping, see
+    :func:`comnum.raman_gain`)."""
+    g = raman.get("gain")
+    if g is None:
+        return "gain: measured SSMF"
+    if "model" in g:
+        return f"gain: {g['model']} model"
+    if "slope_w_km_thz" in g:
+        return f"gain: slope {g['slope_w_km_thz']:g} /(W·km·THz)"
+    return "gain: table"
+
+
+def link(
+    fiber: Any,
+    raman: Mapping[str, Any] | None = None,
+    *,
+    channels: Any = None,
+    power_dbm: float | None = None,
+    ax: Axes | None = None,
+) -> Axes:
+    """The schematic of an optical link: the transmitter and its channels, every span
+    with its length and loss, the Raman pumps launched into each span through their
+    couplers (co-propagating at the input, counter-propagating at the output), the
+    amplifier after each span, the receiver.
+
+    The drawing follows the parameters that :func:`comnum.raman_profile`,
+    :func:`comnum.gn_model` and the fibre blocks read, so a tutorial draws the system it
+    simulates from the same objects. Up to three spans are drawn; a longer link shows
+    its first two and its last.
+
+    Args:
+        fiber (FiberParams | dict): the fibre parameters; a mapping as in a
+            specification (``span_km``, ``n_spans``, ``nf_db``…), whose ``raman`` entry
+            is read when ``raman`` is ``None``.
+        raman (dict | None): the ``raman`` mapping of the fibre parameters: ``pumps``
+            (``wavelength_nm`` or ``frequency_thz``, ``power_mw``, ``direction``) and
+            ``gain``; ``None`` for a link without pumps.
+        channels (array_like | None): the frequency offsets of the channels from the
+            centre frequency (Hz), as :func:`comnum.wdm_grid` gives them; written on the
+            transmitter as a count and a spacing.
+        power_dbm (float | None): the launch power per channel, written on the
+            transmitter.
+        ax (matplotlib.axes.Axes | None): the axes (a new figure by default).
+
+    Returns:
+        matplotlib.axes.Axes: the axes, without frame.
+
+    Example:
+        >>> import comnum
+        >>> fiber = comnum.FiberParams(n_spans=3, span_km=100, nf_db=5, fc_hz=193.5e12)
+        >>> raman = {"pumps": [{"wavelength_nm": 1450, "power_mw": 500, "direction": "counter"}]}
+        >>> ax = comnum.plot.link(fiber, raman, channels=comnum.wdm_grid(40, 100e9),
+        ...                       power_dbm=-3.0)                       # doctest: +SKIP
+    """
+    from matplotlib.patches import Circle, FancyBboxPatch, Polygon
+
+    if isinstance(fiber, Mapping):
+        if raman is None and fiber.get("raman") is not None:
+            raman = fiber["raman"]
+        fiber = FiberParams(**{k: fiber[k] for k in _FIBER_FIELDS if k in fiber})
+    pumps = list((raman or {}).get("pumps", []))
+    co = [p for p in pumps if p.get("direction", "counter") in ("co", "forward")]
+    counter = [p for p in pumps if p not in co]
+
+    own = ax is None
+    ax = _axes(ax)
+    n = max(int(fiber.n_spans), 1)
+    drawn = list(range(n)) if n <= 3 else [0, 1, n - 1]
+    # a span (longer when pumped from both ends), the break "…", the Tx and Rx boxes
+    width, gap, box = (4.0 if co and counter else 3.0), 1.4, 0.9
+    y = 0.0
+    x = 0.0
+
+    def text(xx: float, yy: float, s: str, **kw: Any) -> None:
+        ax.text(xx, yy, s, ha=kw.pop("ha", "center"), va=kw.pop("va", "center"),
+                fontsize=kw.pop("fontsize", 8.5), color=kw.pop("color", LABEL), **kw)  # fmt: skip
+
+    def node(xx: float, title: str, lines: list[str]) -> None:
+        ax.add_patch(FancyBboxPatch((xx, y - 0.45), box, 0.9, boxstyle="round,pad=0.05",
+                                    facecolor=PAPER, edgecolor=EDGE, linewidth=1.0))  # fmt: skip
+        text(xx + box / 2, y, title, fontsize=10, color=TEXT, weight="bold")
+        text(xx, y - 0.6, "\n".join(lines), va="top", ha="left")
+
+    def coupler(xx: float, pump_list: list[Mapping[str, Any]], forward: bool) -> None:
+        # the WDM coupler on the fibre, the pumps above it, the arrow of their direction
+        ax.add_patch(
+            Circle((xx, y), 0.13, facecolor=BACKGROUND, edgecolor=RUST, linewidth=1.2, zorder=3)
+        )
+        ax.plot([xx - 0.09, xx + 0.09], [y - 0.09, y + 0.09], color=RUST, linewidth=1.0, zorder=4)
+        ax.plot([xx - 0.09, xx + 0.09], [y + 0.09, y - 0.09], color=RUST, linewidth=1.0, zorder=4)
+        # the co-propagating pumps are written higher than the counter-propagating ones,
+        # so that the labels of two neighbouring couplers never meet
+        top = (
+            y
+            + 0.75
+            + (0.3 * (len(counter) + (len(counter) > 1)) + 0.45 if forward and counter else 0)
+        )
+        ax.annotate(
+            "",
+            (xx, y + 0.14),
+            (xx, top),
+            arrowprops={"arrowstyle": "-|>", "color": RUST, "lw": 1.2},
+        )
+        lines = [
+            "pump " + _pump_label(p) if len(pump_list) == 1 else _pump_label(p) for p in pump_list
+        ]
+        if len(pump_list) > 1:
+            lines.insert(0, f"{len(pump_list)} pumps")
+        text(xx, top + 0.07, "\n".join(lines), va="bottom", color=RUST)
+        dx = 0.55 if forward else -0.55
+        ax.annotate(
+            "",
+            (xx + dx, y + 0.3),
+            (xx, y + 0.3),
+            arrowprops={"arrowstyle": "-|>", "color": RUST, "lw": 1.6},
+        )
+
+    node(x, "Tx", [f"{len(channels)} channels × {np.median(np.diff(channels)) / 1e9:g} GHz"
+                   if channels is not None and len(channels) > 1 else "1 channel"]
+         + ([f"{power_dbm:g} dBm per channel"] if power_dbm is not None else [])
+         + [f"{fiber.fc_hz / 1e12:g} THz ({_SPEED_OF_LIGHT / fiber.fc_hz * 1e9:.1f} nm)"])  # fmt: skip
+    x += box
+    ax.plot([x, x + 0.5], [y, y], color=INK, linewidth=1.8)
+    x += 0.5
+    for i, k in enumerate(drawn):
+        if i and k != drawn[i - 1] + 1:
+            # the spans that are not drawn
+            ax.plot([x, x + gap], [y, y], color=INK, linewidth=1.8, linestyle=(0, (1.5, 2)))
+            text(x + gap / 2, y - 0.5, f"{n} spans", color=MUTED)
+            x += gap
+        ax.plot([x, x + width], [y, y], color=INK, linewidth=1.8, zorder=2)
+        # the coil of the fibre
+        t = np.linspace(0, 2 * np.pi, 60)
+        for j in range(3):
+            cx = x + width / 2 + (j - 1) * 0.16
+            ax.plot(cx + 0.11 * np.cos(t), y + 0.11 * np.sin(t), color=INK, linewidth=1.2, zorder=2)
+        label = f"span {k + 1}: {fiber.span_km:g} km, {fiber.alpha_db_km:g} dB/km"
+        text(x + width / 2, y - 0.4, label, va="top", color=MUTED)
+        if co:
+            coupler(x + 0.45, co, True)
+        if counter:
+            coupler(x + width - 0.45, counter, False)
+        x += width
+        # the amplifier: a triangle, its gain and its noise figure
+        ax.add_patch(Polygon([[x, y - 0.3], [x, y + 0.3], [x + 0.5, y]], closed=True,
+                             facecolor=BLUE, edgecolor=BLUE, zorder=3))  # fmt: skip
+        text(
+            x + 0.25,
+            y - 0.95,
+            f"EDFA {fiber.span_gain_db:g} dB\nNF {fiber.nf_db:g} dB",
+            va="top",
+            color=BLUE,
+        )
+        x += 0.5
+        if k != drawn[-1]:
+            ax.plot([x, x + 0.3], [y, y], color=INK, linewidth=1.8)
+            x += 0.3
+    ax.plot([x, x + 0.3], [y, y], color=INK, linewidth=1.8)
+    x += 0.3
+    node(x, "Rx", [_gain_label(raman)] if raman is not None else [])
+    x += box
+    ax.set(xlim=(-0.2, x + 0.9), ylim=(-1.6, 3.0), aspect="equal")
+    ax.axis("off")
+    if own:
+        import matplotlib.pyplot as plt
+
+        fig = plt.gcf()
+        fig.set_size_inches(min(0.8 * (x + 0.4), 12.0), 3.2)
+        fig.tight_layout()
     return ax

@@ -72,7 +72,9 @@ file (``stage/<name>/stream0``, ``stage/<name>/sps``…). The functions of
 :mod:`comnum.plot` draw a frame or an array — :func:`~comnum.plot.constellation`,
 :func:`~comnum.plot.eye`, :func:`~comnum.plot.time`, :func:`~comnum.plot.psd` — and take its
 samples per symbol, sampling rate, constellation and polarisations from the frame;
-:func:`comnum.plot.style` sets the figure style of this documentation:
+:func:`comnum.plot.link` draws the schematic of an optical link (spans, Raman pumps,
+amplifiers) from its parameters; :func:`comnum.plot.style` sets the figure style of
+this documentation:
 
 .. code-block:: python
 

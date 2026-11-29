@@ -62,6 +62,30 @@ from comnum.plot import BLUE, GREEN, GREY, INK, ORANGE
 AEFF_UM2 = 80.0
 
 # %%
+# Where the gain enters the simulation
+# ------------------------------------
+#
+# One ``gain`` mapping, read by every Raman computation, sets the spectrum
+# :math:`g_R(\Delta f)`; the solver turns it into the efficiency between every pair of
+# waves, pumps and channels alike, and the power profiles it computes feed the Manakov
+# propagation and the GN model.
+#
+# .. mermaid::
+#
+#    flowchart TB
+#        mapping["gain mapping of raman<br/>absent: the measured SSMF table<br/>offsets_thz, gain_m_w: a table<br/>model: blow_wood, lin_agrawal, hollenbeck_cantrell<br/>slope_w_km_thz: a straight line"]
+#        mapping --> g["g<sub>R</sub>(Δf) · A<sub>eff</sub><br/>comnum.raman_gain"]
+#        g --> c["C<sub>R</sub>(f<sub>p</sub>, f<sub>s</sub>) = g<sub>R</sub>/A<sub>eff</sub> · f<sub>p</sub>/f<sub>ref</sub><br/>every pair of waves"]
+#        c --> ode["coupled power equations<br/>comnum.raman_profile"]
+#        ode --> prof["power profiles P(z, f)<br/>on-off gain, ASE"]
+#        prof --> ssfm["manakov block"]
+#        prof --> gn["gn_model"]
+#        style g fill:#2a78d6,color:#fff,stroke:#2a78d6
+#
+# The rest of this page is about the first box: what the spectrum looks like and what
+# each way of writing it keeps of the measurement.
+
+# %%
 # The measured spectrum and the models, as gain efficiencies at 80 µm². The measured
 # table is that of GNPy (standard single-mode fibre, 90 points to 42 THz), for a pump at
 # ``reference_hz``; every model is scaled to its peak. The two straight lines are the
@@ -137,7 +161,16 @@ def compare(fiber, freqs, power_dbm, pumps, key, reference_label, metric, title,
 
 # %%
 # What the choice changes in an amplifier: the on-off gain of a 100 km span counter-pumped
-# at 1450 nm (500 mW) over 40 channels of the C band. The signals sit 11 to 15 THz below
+# at 1450 nm (500 mW) over 40 channels of the C band, the system below.
+ax = comnum.plot.link(
+    comnum.FiberParams(span_km=100, fc_hz=193.5e12),
+    {"pumps": [{"wavelength_nm": 1450, "power_mw": 500, "direction": "counter"}]},
+    channels=comnum.wdm_grid(40, 100e9),
+    power_dbm=-3.0,
+)
+
+# %%
+# The same span with every model of the gain. The signals sit 11 to 15 THz below
 # the pump, on the peak and on its steep edge: every model that has the peak gives the
 # amplifier within half a decibel over most of the band, and they diverge on the fall at
 # 15 THz; the straight lines do not have the peak region at all.
@@ -157,7 +190,17 @@ compare(
 # %%
 # What the choice changes without pump: the tilt that the channels of a C+L comb give
 # each other (inter-channel stimulated Raman scattering). 100 channels at 100 GHz and
-# 0 dBm, 10 THz wide: the offsets are 0 to 10 THz, where the models differ most. A single
+# 0 dBm, 10 THz wide, over one span without any pump: the offsets are 0 to 10 THz, where
+# the models differ most.
+ax = comnum.plot.link(
+    comnum.FiberParams(span_km=100, fc_hz=190.0e12),
+    {"pumps": []},
+    channels=comnum.wdm_grid(100, 100e9),
+    power_dbm=0.0,
+)
+
+# %%
+# The tilt with every model of the gain. A single
 # oscillator has a quarter of the measured gain at 3 THz and underestimates the tilt;
 # the boson peak of Lin & Agrawal restores it.
 compare(

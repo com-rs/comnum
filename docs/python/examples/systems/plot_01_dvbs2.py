@@ -34,6 +34,38 @@ from comnum import blocks as B
 from comnum.plot import BACKGROUND, BLUE, GREY, INK, PURPLE, RULE, RUST, TEAL
 
 # %%
+# The physical layer
+# ------------------
+#
+# The frame of a MODCOD, from the bits of the baseband frame to the PLFRAME on the air,
+# and the receiver that undoes it (ETSI EN 302 307-1, Figure 1): the forward error
+# correction is the concatenation of an outer BCH code and an inner LDPC code of 64 800
+# (normal) or 16 200 (short) bits, the bit interleaver and the constellation set the
+# spectral efficiency, and the physical layer framing adds the header, the pilots and the
+# scrambling that the receiver synchronises on.
+#
+# .. mermaid::
+#
+#    flowchart TB
+#        subgraph tx["transmitter: comnum.Dvbs2"]
+#            direction TB
+#            bb["BBFRAME<br/>K<sub>bch</sub> bits"] --> bch["BCH encoder<br/>t = 8, 10 or 12"]
+#            bch --> ldpc["LDPC encoder<br/>N = 64 800 or 16 200"]
+#            ldpc --> il["bit interleaver<br/>8PSK, 16APSK, 32APSK"]
+#            il --> map["mapper<br/>QPSK to 32APSK, Gray-like"]
+#            map --> pl["PLFRAME<br/>π/2-BPSK header, pilots, scrambling"]
+#        end
+#        pl --> ch["AWGN<br/>E<sub>s</sub>/N<sub>0</sub>"]
+#        ch --> rx["receiver<br/>descrambling, LLR demapper,<br/>LDPC then BCH decoding"]
+#        rx --> fer(["frame error rate"])
+#        style map fill:#2a78d6,color:#fff,stroke:#2a78d6
+#        style ldpc fill:#2a78d6,color:#fff,stroke:#2a78d6
+#
+# The two blocks in blue are what a MODCOD chooses: a code rate and a constellation.
+# Table 13 of the standard gives, for each of the 28 pairs, the E\ :sub:`s`/N\ :sub:`0`
+# at which the packet error rate reaches 1e-7.
+
+# %%
 # The spectral efficiency of the 28 MODCODs at the thresholds of Table 13.
 families = [
     (

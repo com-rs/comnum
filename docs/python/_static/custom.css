@@ -6,3 +6,19 @@ html[data-theme="dark"] .sphx-glr-thumbcontainer img {
     padding: 4px;
 }
 .bd-content .sd-card .sd-card-title { font-weight: 600; }
+
+/* The diagrams (sphinxcontrib-mermaid): drawn at their natural size, centred, in the
+   font of the text rather than that of the <pre> that holds them; the extension's own
+   style is injected at load time, hence the !important */
+pre.mermaid {
+  font-family: system-ui, sans-serif !important; /* as mermaid_init_config of conf.py */
+  text-align: center;
+  background: transparent !important;
+  border: none !important;
+}
+pre.mermaid > svg {
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: 32rem;
+}

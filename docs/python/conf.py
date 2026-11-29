@@ -35,6 +35,9 @@ extensions = [
     "sphinx_gallery.gen_gallery",
     "sphinx_design",
     "sphinx_copybutton",
+    # the diagrams of the chains in the guide and in the gallery (``.. mermaid::``),
+    # rendered in the browser: no binary is needed to build
+    "sphinxcontrib.mermaid",
 ]
 
 # the docstrings of the extension write code and formulas between single backticks
@@ -52,6 +55,25 @@ intersphinx_mapping = {
 exclude_patterns = ["_build", "examples", "tutorials", "basics"]
 copybutton_prompt_text = r">>> |\.\.\. "
 copybutton_prompt_is_regexp = True
+# the diagrams take the palette of comnum.plot (neutral boxes, the blue of the signals
+# for the blocks a page is about) and the height of their content
+mermaid_light_theme = "base"
+mermaid_init_config = {
+    "startOnLoad": False,
+    "themeVariables": {
+        "primaryColor": "#f3f1ec",
+        "primaryBorderColor": "#b9b8b3",
+        "primaryTextColor": "#1f1f1d",
+        "lineColor": "#52514e",
+        "secondaryColor": "#e6e5e1",
+        "tertiaryColor": "#fcfcfb",
+        # the font of the theme (pydata's --pst-font-family-base), named here so that the
+        # text is measured and drawn with the same font
+        "fontFamily": "system-ui, sans-serif",
+        "fontSize": "14px",
+    },
+}
+mermaid_height = "auto"
 
 # --- figures: one style for the whole gallery ---------------------------------------
 

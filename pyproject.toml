@@ -75,6 +75,7 @@ docs = [
     "matplotlib>=3.9",
     # the gallery reads the expected values of the specifications
     "pyyaml>=6",
+    "sphinxcontrib-mermaid>=1.0",
 ]
 
 # uv (`just setup-py`): `uv sync` installs the package, built by maturin, with the groups

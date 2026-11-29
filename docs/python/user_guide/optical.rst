@@ -516,6 +516,10 @@ default), which tilts a wide WDM spectrum towards low frequencies even without p
                            0.0, fiber["raman"])
    p["on_off_gain_db"], p["net_gain_db"], p["ase_psd"]
 
+   # the schematic of the link: the channels, the spans, the pumps and their
+   # couplers, the amplifiers, from the same parameters
+   comnum.plot.link(fiber, channels=comnum.wdm_grid(40, 100e9), power_dbm=0.0)
+
 :func:`comnum.raman_profile` solves the coupled power equations of stimulated Raman
 scattering (Bromage 2004) along the span: RK4 integration, forward for the waves that
 travel with the signals and backward for the counter-propagating pumps, repeated until
@@ -526,6 +530,16 @@ noise whose thermal factor grows near the pumps.
 
 Setting the Raman gain
 ~~~~~~~~~~~~~~~~~~~~~~
+
+.. mermaid::
+
+   flowchart TB
+       gain["gain mapping<br/>absent · table · model · slope"] --> g["g<sub>R</sub>(Δf) · A<sub>eff</sub><br/>comnum.raman_gain"]
+       g --> c["efficiency C<sub>R</sub>(f<sub>p</sub>, f<sub>s</sub>)<br/>every pair of waves"]
+       c --> ode["coupled power equations<br/>comnum.raman_profile"]
+       ode --> prof["power profiles, on-off gain, ASE"]
+       prof --> ssfm["manakov block"]
+       prof --> gn["gn_model, raman_design"]
 
 Every Raman computation (:func:`comnum.raman_profile`, :func:`comnum.raman_design`,
 :func:`comnum.gn_model`, the ``raman`` mapping of ``Ssfm`` and ``ManakovSsfm``) rests on
