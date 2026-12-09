@@ -8,6 +8,16 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The gallery tutorial `plot_13_raman_model_and_solver`, distributed Raman amplification
+  from the equations to the metrics: the coupled power equations and their assumptions,
+  the closed form of the undepleted pump (Bromage 2004, eqs. (3)–(5), its SLA and DCF
+  examples reproduced within 0.03 dB), the relaxation algorithm written in twenty lines
+  of numpy and checked against `comnum.raman_profile`, the depletion of the pump (Islam
+  2002, Fig. 3), the span loss, net gain, on-off gain, noise figure and effective noise
+  figure of a counter-pumped span (Bromage 2004, Figs. 7–8), then the eight counter-pumps
+  over 100 nm of Kidorf et al. 1999 (Figs. 1–5: the pump-to-pump transfer, the gain
+  ripple of the even and optimised designs, the optical SNR) and the pump powers that
+  `comnum.raman_design` finds for a transparent span. The optical guide links it.
 - The schematic of an optical link from its parameters, `comnum.plot.link`: the
   channels, every span with its length and loss, the Raman pumps launched through their
   couplers (co-propagating at the input, counter-propagating at the output), the EDFA
@@ -700,6 +710,16 @@ and follow [Semantic Versioning](https://semver.org/).
   `monte_carlo_gmi` and `resample_fft` release the GIL.
 
 ### Fixed
+
+- The relaxation of the Raman solver (`Raman::solve`) sets its under-relaxation factor
+  from the sign of successive corrections instead of from the growth of the change: the
+  fixed-point iteration of a depleted amplifier has a dominant eigenvalue near −1, so
+  the corrections alternate and the plain sweeps converge at a rate near 1 without the
+  change ever growing; the factor is now divided by one plus the ratio of the last two
+  changes when two corrections are anti-correlated, and doubled back when they are
+  correlated. The DCF amplifier of Islam 2002, Fig. 3, at 350 mW of pump failed after
+  500 sweeps ("change 1.26e-9"); it now converges in about 30. The converged profiles
+  are the same (the fixed point does not depend on the factor).
 
 - The noise of `awgn_ebn0` and `awgn` (`reference: signal`) in a chain is set on the
   expected power of the signal, declared by the blocks that produce it (the energy of

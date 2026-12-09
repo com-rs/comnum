@@ -456,7 +456,7 @@ def _pump_label(pump: Mapping[str, Any]) -> str:
         where = f"{pump['wavelength_nm']:g} nm"
     else:
         where = f"{pump['frequency_thz']:g} THz"
-    return f"{where}, {pump['power_mw']:g} mW"
+    return f"{where}, {pump['power_mw']:.3g} mW"
 
 
 def _gain_label(raman: Mapping[str, Any]) -> str:
@@ -577,7 +577,7 @@ def link(
             arrowprops={"arrowstyle": "-|>", "color": RUST, "lw": 1.6},
         )
 
-    node(x, "Tx", [f"{len(channels)} channels × {np.median(np.diff(channels)) / 1e9:g} GHz"
+    node(x, "Tx", [f"{len(channels)} channels × {abs(np.median(np.diff(channels))) / 1e9:.4g} GHz"
                    if channels is not None and len(channels) > 1 else "1 channel"]
          + ([f"{power_dbm:g} dBm per channel"] if power_dbm is not None else [])
          + [f"{fiber.fc_hz / 1e12:g} THz ({_SPEED_OF_LIGHT / fiber.fc_hz * 1e9:.1f} nm)"])  # fmt: skip

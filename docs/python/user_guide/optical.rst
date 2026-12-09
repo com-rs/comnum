@@ -528,6 +528,15 @@ standard single-mode fibre (``gain`` replaces it), scaled with the pump frequenc
 conserve the number of photons. The spontaneous Raman scattering of the pumps adds a
 noise whose thermal factor grows near the pumps.
 
+:doc:`../auto_examples/optical/plot_13_raman_model_and_solver` builds this simulation
+step by step: the coupled power equations and their assumptions, the closed form of the
+undepleted pump (Bromage 2004, eqs. (3)–(5)) against the solver, the relaxation
+algorithm written in twenty lines and checked against :func:`comnum.raman_profile`, the
+depletion that breaks the closed form (Islam 2002, Fig. 3), the net, on-off and noise
+figures of a span (Bromage 2004, Figs. 7–8), then the eight pumps of Kidorf et al. 1999
+over 100 nm, where the pumps feed each other and :func:`comnum.raman_design` sets their
+powers.
+
 Setting the Raman gain
 ~~~~~~~~~~~~~~~~~~~~~~
 

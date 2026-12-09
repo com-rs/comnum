@@ -129,7 +129,7 @@ impl Raman {
         let sys = System { waves: &waves, c: &c, h };
         let mut iterations = 0;
         if counter.is_empty() {
-            sys.sweep(&mut y, &co, true, 1.0);
+            sys.sweep(&mut y, &co, true, 1.0, None);
             iterations = 1;
         } else {
             let pumps: Vec<usize> = (0..n).filter(|k| !waves[*k].signal).collect();
@@ -232,7 +232,17 @@ struct System<'a> {
 impl System<'_> {
     /// The forward-backward sweeps from the profiles `y` until the logarithms change by
     /// less than `tolerance`, with under-relaxation of the backward sweep when the
-    /// changes grow: the number of sweeps.
+    /// sweeps oscillate: the number of sweeps.
+    ///
+    /// The backward sweep applies a fraction `omega` of its correction. The fixed-point
+    /// iteration of a depleted amplifier has a dominant eigenvalue $\lambda$ near $-1$:
+    /// the corrections alternate in sign from sweep to sweep, and the plain sweeps
+    /// (`omega` = 1) converge at the rate $|\lambda|$ or diverge, while $\omega = 1 /
+    /// (1 - \lambda)$ cancels the oscillation. So, when two successive corrections are
+    /// anti-correlated, `omega` is divided by $1 + \rho$, $\rho$ the ratio of the last
+    /// two changes (an estimate of $|\lambda|$); when they are correlated and `omega` is
+    /// below 1, `omega` is doubled back (the oscillation is damped, and a fraction kept
+    /// small would make the convergence linear at the rate $1 - \omega$).
     fn relax(
         &self,
         y: &mut [Vec<f64>],
@@ -244,10 +254,12 @@ impl System<'_> {
         let mut omega: f64 = 1.0;
         let mut last = f64::INFINITY;
         let mut iterations = 0;
+        let mut previous: Vec<Vec<f64>> = counter.iter().map(|k| vec![0.0; y[*k].len()]).collect();
+        let mut correction = previous.clone();
         loop {
             iterations += 1;
-            let r_co = self.sweep(y, co, true, 1.0);
-            let r_cnt = self.sweep(y, counter, false, omega);
+            let r_co = self.sweep(y, co, true, 1.0, None);
+            let r_cnt = self.sweep(y, counter, false, omega, Some(&mut correction));
             let residue = r_co.max(r_cnt / omega);
             if !residue.is_finite() {
                 return Err(Error::Numerical("raman: the power profiles diverge".into()));
@@ -260,9 +272,15 @@ impl System<'_> {
                     "raman: no convergence after {iterations} sweeps (change {residue:.2e})"
                 )));
             }
-            if residue > last {
-                omega = (omega / 2.0).max(1.0 / 64.0);
+            let dot: f64 =
+                correction.iter().zip(&previous).map(|(c, p)| c.iter().zip(p).map(|(a, b)| a * b).sum::<f64>()).sum();
+            let rho = (residue / last).min(1.0);
+            if dot < 0.0 {
+                omega = (omega / (1.0 + rho)).max(1.0 / 64.0);
+            } else if dot > 0.0 && omega < 1.0 {
+                omega = (2.0 * omega).min(1.0);
             }
+            std::mem::swap(&mut previous, &mut correction);
             last = residue;
         }
     }
@@ -287,8 +305,16 @@ impl System<'_> {
 
     /// Integrate the waves of `group` over the grid (forward from $z = 0$ or backward
     /// from $z = L$) by RK4 with the other waves fixed, and relax the new profiles by
-    /// `omega`: the largest change of the logarithms.
-    fn sweep(&self, y: &mut [Vec<f64>], group: &[usize], forward: bool, omega: f64) -> f64 {
+    /// `omega`: the largest change of the logarithms. `correction` receives the
+    /// corrections before relaxation, one row per wave of the group.
+    fn sweep(
+        &self,
+        y: &mut [Vec<f64>],
+        group: &[usize],
+        forward: bool,
+        omega: f64,
+        mut correction: Option<&mut Vec<Vec<f64>>>,
+    ) -> f64 {
         let m = y[0].len() - 1;
         let n = y.len();
         let g = group.len();
@@ -332,9 +358,12 @@ impl System<'_> {
         }
         let mut change: f64 = 0.0;
         for (q, k) in group.iter().enumerate() {
-            for (old, v) in y[*k].iter_mut().zip(&new[q]) {
+            for (i, (old, v)) in y[*k].iter_mut().zip(&new[q]).enumerate() {
                 let relaxed = *old + omega * (v - *old);
                 change = change.max((relaxed - *old).abs());
+                if let Some(c) = correction.as_deref_mut() {
+                    c[q][i] = v - *old;
+                }
                 *old = relaxed;
             }
         }
