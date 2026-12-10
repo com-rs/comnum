@@ -21,6 +21,14 @@ and follow [Semantic Versioning](https://semver.org/).
   checked against Bromage 2004, Sec. V-E and Fig. 16: 7.24 dB plateau, 936 Hz
   counter-pumped and 40.7 MHz co-pumped corners for 100 km of NZDF (1 kHz and 40 MHz in
   the text). The optical guide ("Pump-to-signal RIN transfer") states the model.
+- The lumped Raman module against a published discrete amplifier: the 6 km IDF stage of
+  Iqbal et al. (*Proc. ICTON*, 2017, Figs. 2(a) and 3; four backward pumps of Table 2,
+  15 channels of −10 dBm over 1530–1600 nm), `validation/cards/iqbal2017_fig3.yaml`: the
+  net gain within 1.05 dB (11.1 dB on average against about 10.8), the noise figure within
+  0.1 dB from 1530 to 1560 nm and 0.41 dB at 1600 nm, the output OSNR in 1 nm within
+  0.43 dB, the SPM phase within 0.0018 rad, with the silica gain shape scaled to the
+  Table 1 peak (the paper gives one number per fibre: a flat spectrum at that value
+  gives 17 to 18 dB of gain).
 - The Raman metrics in the vocabulary of ITU-T G.665 (11/2025), *Generic characteristics
   of Raman amplifiers and Raman amplified subsystems*, with the clause of each in the
   rustdoc, in `comnum.raman_profile` and in the optical guide ("The metrics in the words

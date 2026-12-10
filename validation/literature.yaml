@@ -946,6 +946,18 @@
     - tests/oracle/test_gnpy_oracle.py::test_power_profiles_and_spontaneous_noise_of_multi_pump_spans
   badge: green
   not_covered: "the pump loss of Figs. 7-8 is not given (0.22 dB/km fits both points of Fig. 8); the broad-band design of Fig. 6 and the second-order pumping of Fig. 19 (NZDF spectrum given as a figure only); the OSNR of multiple-path interference of Fig. 11 (its fibre's Rayleigh coupling and losses are not given; the closed form of eqs. (13)-(15) is checked on Islam 2002 Fig. 6(b))"
+- id: iqbal2017
+  area: Optical
+  ref: "M. A. Iqbal, M. Tan, L. Krzczanowicz, P. Skvortcov, A. El-Taher, I. D. Philips, W. Forysiak, J. D. Ania-Castañón, P. Harper, Performance characterization of high gain, high output power and low noise cascaded broadband discrete Raman amplifiers, Proc. ICTON, 2017"
+  module: comnum_channel::optical::raman::lumped
+  tested: "Figs. 2(a) and 3, the 6 km IDF single stage (every fibre parameter of Table 1, the four backward pumps of Table 2, 15 channels of -10 dBm over 1530-1600 nm): the net gain within 1.05 dB at the 15 wavelengths (11.1 dB on average against about 10.8, a ripple of 1.65 against 0.9 dB) with the silica gain shape scaled to the Table 1 peak (a flat spectrum at that value gives 17 to 18 dB), the noise figure within 0.1 dB from 1530 to 1560 nm and 0.41 dB below the figure at 1600 nm (a tilt of 1.2 against 0.7 dB, the NF definition and the temperature not stated; not explained), the output OSNR in 1 nm within 0.43 dB, the SPM phase gamma int P dz within 0.0018 rad"
+  tests:
+    - validation/tests/fiber/iqbal2017.rs::iqbal_2017_figs_2a_and_3_idf_6km_single_stage
+  badge: orange
+  not_covered: "the HNLF 2 km and DCF 5 km stages of Fig. 3 (their gain spectra are not shown and the spectrum shape of each fibre is not given); the IDF stages of 8 to 16 km of Fig. 2 (pump powers not given); the six dual-stage cascades of Fig. 4 (pump powers not given)"
+  remarks:
+    - "the paper writes no equation: its model is the average power model of Iqbal et al., ICTON 2016, with pump depletion, ASE, double Rayleigh backscattering and the signal-signal transfer; the gain coefficient of Table 1 is one number per fibre, the peak of a spectrum whose shape is not given"
+    - "the number of channels is not stated: 15 markers every 5 nm, consistent with the >20 dBm of total output at about 9 dBm per channel of Sec. 3"
 - id: islam2002
   area: Optical
   ref: "M. N. Islam, Raman amplifiers for telecommunications, JSTQE 8(3), 2002"

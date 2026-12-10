@@ -17,6 +17,7 @@ mod gordon2000;
 mod hager2021;
 mod hu2004;
 mod ip2008;
+mod iqbal2017;
 mod islam2002;
 mod kidorf1999;
 mod musetti2018;

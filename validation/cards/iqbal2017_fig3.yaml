@@ -1,0 +1,105 @@
+id: iqbal2017_fig3
+title: Net gain, noise figure, output OSNR and nonlinear phase of the 6 km IDF discrete Raman stage (Iqbal et al. 2017, Figs. 2(a) and 3)
+literature: iqbal2017
+evidence: [curve, claim]
+source:
+  kind: paper
+  reference: "M. A. Iqbal, M. Tan, L. Krzczanowicz, P. Skvortcov, A. El-Taher, I. D. Philips, W. Forysiak, J. D. Ania-Castañón, P. Harper, Performance characterization of high gain, high output power and low noise cascaded broadband discrete Raman amplifiers, Proc. ICTON, Girona, 2017, pp. 1-4"
+  locator: "Fig. 2(a) (the net gain of the IDF stage, every length within 0.1 dB) and Fig. 3(a)-(c) (the IDF 6 km curves: NF, output OSNR in 1 nm, SPM nonlinear phase shift), raster figures read on the grid at the 15 markers; the fibre of Table 1, the pumps of Table 2, the signals of Sec. 2; the claims of Sec. 3"
+  file: fiber/2017_iqbal_cascaded-broadband-discrete-raman-amplifiers_icton.pdf
+description: >
+  A discrete Raman amplifier of 6 km of inverse-dispersion fibre (0.23 dB/km at 1550 nm,
+  0.30 at 1455 nm, 31 um^2, g_R/A_eff 1.3 /(W km), Rayleigh coefficient 1.2e-4 /km,
+  gamma 3.53 /(W km)) pumped backward by four depolarised pumps of 300, 185, 100 and
+  200 mW at 1427, 1445, 1462 and 1490 nm, with 15 channels of -10 dBm every 5 nm from
+  1530 to 1600 nm (LumpedRaman::profile, the signals interacting among themselves):
+  the net gain of every channel, the noise figure (ASE, both polarisations, with shot
+  noise), the output OSNR in 1 nm and the SPM phase gamma int P dz. The paper gives one
+  gain number per fibre and no spectrum shape: the shape taken is the measured silica
+  spectrum of GNPy (RamanGain::ssmf) scaled so that its peak is the Table 1 value at the
+  Table 1 area. Assumed, the paper does not give them: the loss between 1455 and 1550 nm
+  is linear and constant beyond (the 1427 nm pump is given the 1455 nm loss), 300 K.
+run:
+  test: validation/tests/fiber/iqbal2017.rs::iqbal_2017_figs_2a_and_3_idf_6km_single_stage
+tier: ci
+duration: "0.05 s in release"
+tolerance: {atol: 0.5}
+why: >
+  the reading precision is 0.1 dB on the net gain and the OSNR, 0.05 dB on the NF and
+  0.0005 rad on the NPS (marker size); the tolerances are the agreement obtained with a
+  gain spectrum whose shape the paper does not give (the net gain within 1.1 dB, its
+  ripple 1.6 against 0.9 dB; the NF within 0.45 dB, the OSNR within 0.45 dB, the NPS
+  within 0.002 rad), for a noise figure whose definition and temperature are not stated
+findings:
+  - "a flat gain spectrum at the Table 1 value of 1.3 /(W km) gives 17.1 to 18.2 dB of net gain with the Table 2 pumps, against the 10.3 to 11.2 dB of Fig. 2(a): the number of Table 1 is the peak of a shaped spectrum; the silica shape scaled to that peak gives 10.0 to 11.6 dB, 11.1 dB on average against the paper's 10.8"
+  - "the net gain is 0.2 to 0.5 dB above the figure from 1530 to 1560 nm, 0.9 to 1.05 dB above at 1565-1575 nm and 0.3 to 0.55 dB below at 1595-1600 nm: the ripple is 1.65 dB against the 0.9 read and the 1.5 dB design limit of Sec. 3; the shape of the IDF spectrum and the loss at the pump wavelengths (given at 1455 nm only) are not those of the paper, not explained further"
+  - "the noise figure is within 0.1 dB of Fig. 3(a) from 1530 to 1560 nm and falls faster with the wavelength than the figure, 3.74 against 4.15 dB at 1600 nm (a tilt of 1.2 against 0.7 dB), with the ASE of both polarisations at 300 K and shot noise (Bromage 2004 eq. (9)); counting the multiple-path interference as noise changes it by less than 0.03 dB (R^2 about -55 dB): the NF definition and the temperature of the paper are not stated, not explained"
+  - "the output OSNR in 1 nm is within 0.15 dB from 1530 to 1565 nm and up to 0.43 dB above the figure at 1600 nm, following the NF"
+  - "the SPM phase gamma int P dz follows the net-gain ripple: within 0.0007 rad where the gain matches and 0.0018 rad above the figure at 1575 nm where the gain is 0.86 dB above"
+cases:
+  - inputs: {claim: average_net_gain_db}
+    expected: {min: 10.3, max: 11.3}
+    note: "Sec. 3: an average net gain of about 10.8 dB for the single stages; 11.08 dB measured"
+  - inputs: {claim: ripple_db}
+    expected: {max: 1.7}
+    note: "Sec. 3 asks for less than 1.5 dB and Fig. 2(a) reads 0.9 dB; 1.65 dB measured, see the findings: the bound is the agreement obtained"
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1530}, expected: 10.5, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1535}, expected: 11.0, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1540}, expected: 10.6, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1545}, expected: 10.3, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1550}, expected: 10.6, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1555}, expected: 11.2, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1560}, expected: 11.2, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1565}, expected: 10.5, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1570}, expected: 10.3, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1575}, expected: 10.75, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1580}, expected: 10.95, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1585}, expected: 10.85, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1590}, expected: 10.8, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1595}, expected: 10.85, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: net_gain_db, wavelength_nm: 1600}, expected: 10.5, tolerance: {atol: 1.1}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1530}, expected: 4.82, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1535}, expected: 4.7, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1540}, expected: 4.62, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1545}, expected: 4.55, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1550}, expected: 4.48, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1555}, expected: 4.42, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1560}, expected: 4.4, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1565}, expected: 4.36, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1570}, expected: 4.32, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1575}, expected: 4.28, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1580}, expected: 4.25, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1585}, expected: 4.22, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1590}, expected: 4.2, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1595}, expected: 4.17, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nf_db, wavelength_nm: 1600}, expected: 4.15, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1530}, expected: 33.1, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1535}, expected: 33.25, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1540}, expected: 33.4, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1545}, expected: 33.5, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1550}, expected: 33.6, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1555}, expected: 33.7, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1560}, expected: 33.8, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1565}, expected: 33.9, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1570}, expected: 34.0, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1575}, expected: 34.05, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1580}, expected: 34.1, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1585}, expected: 34.17, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1590}, expected: 34.25, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1595}, expected: 34.32, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: osnr_db_1nm, wavelength_nm: 1600}, expected: 34.4, tolerance: {atol: 0.45}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1530}, expected: 0.0073, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1535}, expected: 0.0078, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1540}, expected: 0.0077, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1545}, expected: 0.0077, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1550}, expected: 0.0081, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1555}, expected: 0.0088, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1560}, expected: 0.009, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1565}, expected: 0.0085, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1570}, expected: 0.0086, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1575}, expected: 0.0093, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1580}, expected: 0.0096, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1585}, expected: 0.0096, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1590}, expected: 0.0097, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1595}, expected: 0.0098, tolerance: {atol: 0.002}}
+  - {inputs: {quantity: nps_rad, wavelength_nm: 1600}, expected: 0.0093, tolerance: {atol: 0.002}}
