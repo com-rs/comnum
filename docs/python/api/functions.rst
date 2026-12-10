@@ -409,6 +409,7 @@ Fibre and amplification
    raman_profile
    raman_design
    raman_gain
+   raman_rin_transfer
    gn_model
    gn_closed_form
    gn_isrs_closed_form

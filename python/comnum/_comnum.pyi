@@ -2207,6 +2207,20 @@ def raman_gain(
 def raman_profile(
     fiber: FiberParams, freqs: ArrayLike, power_dbm: float | ArrayLike, raman: dict[str, Any]
 ) -> dict[str, Any]: ...
+def raman_rin_transfer(
+    f_hz: ArrayLike,
+    direction: str,
+    on_off_gain_db: float,
+    length_km: float,
+    alpha_p_db_km: float,
+    *,
+    delay_s_km: float | None = ...,
+    d_ps_nm_km: float = ...,
+    slope_ps_nm2_km: float = ...,
+    signal_nm: float = ...,
+    pump_nm: float = ...,
+    group_index: float = ...,
+) -> dict[str, Any]: ...
 def random_delay_correlation(
     n: int,
     paths: int,

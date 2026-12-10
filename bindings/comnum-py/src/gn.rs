@@ -9,7 +9,7 @@ use comnum::channel::optical::gn::{
     FormatMoments, GnModel, WdmSpectrum, closed_form_nli_psd, coherence_factor, isrs_closed_form_eta,
     isrs_closed_form_terms,
 };
-use comnum::channel::optical::raman::{DesignObjective, RamanGain};
+use comnum::channel::optical::raman::{DesignObjective, RamanGain, RinTransfer};
 use comnum::math::dbm2w;
 use numpy::IntoPyArray;
 use pyo3::exceptions::PyValueError;
@@ -757,6 +757,108 @@ fn wdm_grid(py: Python<'_>, n: i64, spacing_hz: f64) -> PyResult<FArr<'_>> {
     Ok(farr(py, comnum::dsp::signal::wdm_grid(count(n, "n")?, spacing_hz)))
 }
 
+/// The pump-to-signal RIN transfer function of a Raman amplifier.
+///
+/// The relative intensity noise (RIN) of the pump reaches the signal through the gain,
+/// :math:`\mathrm{RIN}_s(f) = H(f)\, \mathrm{RIN}_p(f)` [1]_ [2]_ (eq. (17)), and the
+/// averaging of the pump fluctuations along the fibre limits the bandwidth of the
+/// transfer. With one undepleted pump of loss :math:`\alpha_p` on a weak signal,
+///
+/// .. math::
+///
+///    H(f) = \left(\frac{\ln G_{\mathrm{on/off}}}{L_{\mathrm{eff},p}}\right)^2
+///    \left| \frac{1 - e^{-(\alpha_p + i 2 \pi f \tau) L}}{\alpha_p + i 2 \pi f \tau} \right|^2,
+///
+/// with :math:`\tau` the delay per unit length between the signal and the pump: the
+/// walk-off of chromatic dispersion :math:`\int_{\lambda_p}^{\lambda_s} D\, d\lambda`
+/// when the pump co-propagates (a few hundred ps/km), the sum of the inverse group
+/// velocities :math:`2 n_g / c` (about 10 µs/km) when it counter-propagates. At zero
+/// frequency :math:`H = (\ln G_{\mathrm{on/off}})^2` in both directions (7.2 dB for 10 dB
+/// of on-off gain); for a long fibre the transfer is a first-order low-pass of corner
+/// frequency :math:`\alpha_p / (2 \pi \tau)`, about 1 kHz counter-pumped and tens of MHz
+/// co-pumped [2]_ (Fig. 16); a short fibre has dips at :math:`f = k/(\tau L)`.
+///
+/// Args:
+///     f_hz (array_like): the frequencies of the pump fluctuations (Hz).
+///     direction (str): ``"co"`` or ``"counter"``, the pump with respect to the signal.
+///     on_off_gain_db (float): the on-off gain of the signal (dB).
+///     length_km (float): the length of the pumped fibre (km).
+///     alpha_p_db_km (float): the attenuation of the pump (dB/km).
+///     delay_s_km (float | None): the delay per unit length between the signal and the
+///         pump (s/km); computed from the keyword arguments below when ``None``.
+///     d_ps_nm_km (float): the dispersion at the signal wavelength (ps/(nm·km)), for a
+///         co-propagating pump.
+///     slope_ps_nm2_km (float): its slope (ps/(nm²·km)), 0 by default.
+///     signal_nm (float): the signal wavelength (nm), 1550 by default.
+///     pump_nm (float): the pump wavelength (nm), 1450 by default.
+///     group_index (float): the group index of the fibre, 1.468 by default, for a
+///         counter-propagating pump.
+///
+/// Returns:
+///     dict: ``transfer_db`` (:math:`10 \log_{10} H` at every frequency), ``dc_db``
+///     (:math:`20 \log_{10} \ln G_{\mathrm{on/off}}`), ``corner_hz`` (the corner
+///     frequency of the long-fibre limit), ``corner_measured_hz`` (the frequency where
+///     the transfer falls by 3 dB, or ``None`` below 1 THz) and ``delay_s_km``.
+///
+/// Raises:
+///     ValueError: for an unknown direction, a non-positive length or a negative loss.
+///
+/// References:
+///     .. [1] C. R. S. Fludger, V. Handerek and R. J. Mears, "Pump to signal RIN
+///        transfer in Raman fiber amplifiers," *J. Lightw. Technol.*, 19(8), 1140–1148,
+///        2001.
+///     .. [2] J. Bromage, "Raman amplification for fiber communications systems," *J.
+///        Lightw. Technol.*, 22(1), 79–93, 2004, Sec. V-E.
+///
+/// Examples:
+///     >>> import comnum
+///     >>> h = comnum.raman_rin_transfer([0.0, 1e6], "counter", 10.0, 100.0, 0.25)
+///     >>> round(float(h["dc_db"]), 1), bool(h["transfer_db"][1] < -50)
+///     (7.2, True)
+#[pyfunction]
+#[pyo3(signature = (f_hz, direction, on_off_gain_db, length_km, alpha_p_db_km, *, delay_s_km = None, d_ps_nm_km = 17.0, slope_ps_nm2_km = 0.0, signal_nm = 1550.0, pump_nm = 1450.0, group_index = 1.468))]
+#[allow(clippy::too_many_arguments)]
+fn raman_rin_transfer<'py>(
+    py: Python<'py>,
+    f_hz: &Bound<'py, PyAny>,
+    direction: &str,
+    on_off_gain_db: f64,
+    length_km: f64,
+    alpha_p_db_km: f64,
+    delay_s_km: Option<f64>,
+    d_ps_nm_km: f64,
+    slope_ps_nm2_km: f64,
+    signal_nm: f64,
+    pump_nm: f64,
+    group_index: f64,
+) -> PyResult<Bound<'py, PyDict>> {
+    let f = fvec(f_hz)?;
+    let t = match direction {
+        "co" => RinTransfer::co_pumped(
+            on_off_gain_db,
+            length_km,
+            alpha_p_db_km,
+            delay_s_km.unwrap_or_else(|| RinTransfer::walk_off_s_km(d_ps_nm_km, slope_ps_nm2_km, signal_nm, pump_nm)),
+        ),
+        "counter" => RinTransfer::counter_pumped(
+            on_off_gain_db,
+            length_km,
+            alpha_p_db_km,
+            delay_s_km.unwrap_or_else(|| RinTransfer::counter_delay_s_km(group_index)),
+        ),
+        other => return Err(PyValueError::new_err(format!("direction must be 'co' or 'counter', got {other:?}"))),
+    };
+    let h = t.transfer_db_at(&f).py()?;
+    let corner = t.corner_measured_hz().py()?;
+    let d = PyDict::new(py);
+    d.set_item("transfer_db", farr(py, h))?;
+    d.set_item("dc_db", t.dc_db())?;
+    d.set_item("corner_hz", t.corner_hz())?;
+    d.set_item("corner_measured_hz", corner)?;
+    d.set_item("delay_s_km", t.delay_s_km)?;
+    Ok(d)
+}
+
 /// Register the bindings of this module.
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     for f in [
@@ -766,6 +868,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wrap_pyfunction!(raman_design, m)?,
         wrap_pyfunction!(raman_gain, m)?,
         wrap_pyfunction!(raman_profile, m)?,
+        wrap_pyfunction!(raman_rin_transfer, m)?,
         wrap_pyfunction!(format_moments, m)?,
         wrap_pyfunction!(wdm_grid, m)?,
     ] {

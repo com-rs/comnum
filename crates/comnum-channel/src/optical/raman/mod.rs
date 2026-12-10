@@ -113,9 +113,9 @@
 //! 2004, eq. (5)) where the standard compares with the pumps off, which keeps the
 //! inter-channel scattering of a WDM comb ([`RamanProfile::on_off_gain_g665_db`] is the
 //! standard's); and the net gain is between the ends of the fibre, with no loss of the
-//! pump unit and its connectors. The standard defines no pump-to-signal RIN transfer,
-//! only the RIN of the pump laser (clause 3.2.6.3) and the differential RIN of the
-//! signal due to MPI (clause 3.2.5.2).
+//! pump unit and its connectors. The standard defines no pump-to-signal RIN transfer
+//! ([`rin`], after Fludger, Handerek & Mears 2001), only the RIN of the pump laser
+//! (clause 3.2.6.3) and the differential RIN of the signal due to MPI (clause 3.2.5.2).
 //!
 //! # Use in the links
 //!
@@ -177,11 +177,13 @@
 mod design;
 mod gain;
 pub mod lumped;
+pub mod rin;
 mod solver;
 
 pub use design::{DESIGN_MAX_ITERATIONS, DESIGN_TOLERANCE, DesignObjective, PumpDesign};
 pub use gain::{RamanGain, RamanResponse};
 pub use lumped::LumpedRaman;
+pub use rin::RinTransfer;
 
 use super::edfa::ase_density;
 use super::fiber::{Amplification, FiberParams};

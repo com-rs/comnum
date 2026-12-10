@@ -575,7 +575,47 @@ does not share:
   its co-polarised part (5/9) as a noise.
 - The standard defines the **RIN of the pump laser** (clause 3.2.6.3) and the
   differential RIN of the signal due to MPI (clause 3.2.5.2), not the transfer of the
-  pump RIN to the signal.
+  pump RIN to the signal, which :func:`comnum.raman_rin_transfer` gives (below).
+
+Pump-to-signal RIN transfer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The intensity noise of the pump laser modulates the Raman gain, and the signal leaves
+with a relative intensity noise :math:`\mathrm{RIN}_s(f) = H(f)\, \mathrm{RIN}_p(f)`
+[#fludger]_ [#bromage]_ (eq. (17)). What limits the transfer is the averaging of the
+pump fluctuations that a slice of signal sees along the fibre: with one undepleted pump,
+
+.. math::
+
+   H(f) = \left(\frac{\ln G_{\mathrm{on/off}}}{L_{\mathrm{eff},p}}\right)^2
+   \left| \frac{1 - e^{-(\alpha_p + i 2 \pi f \tau) L}}{\alpha_p + i 2 \pi f \tau} \right|^2,
+
+where :math:`\tau` is the delay per kilometre between the two waves: the walk-off of
+chromatic dispersion :math:`\int_{\lambda_p}^{\lambda_s} D\, d\lambda` for a
+co-propagating pump (225 ps/km between 1450 and 1550 nm in a non-zero dispersion fibre),
+the sum of the inverse group velocities :math:`2 n_g/c` (9.8 µs/km) for a
+counter-propagating one. At zero frequency both directions transfer
+:math:`20 \log_{10} \ln G_{\mathrm{on/off}}`, 7.2 dB for 10 dB of on-off gain; beyond
+the corner frequency :math:`\alpha_p / (2 \pi \tau)` of a long fibre the transfer falls
+by 20 dB per decade: 1 kHz counter-pumped against 40 MHz co-pumped for 100 km of
+non-zero dispersion fibre at 0.25 dB/km, the two numbers of Bromage 2004 (Fig. 16),
+which is why co-pumps need quiet lasers. A short module shows dips where an integer
+number of cycles of the fluctuation fits in it.
+
+.. code-block:: python
+
+   f = np.logspace(2, 9, 200)
+   co = comnum.raman_rin_transfer(f, "co", 10.0, 100.0, 0.25,
+                                  d_ps_nm_km=4.5, slope_ps_nm2_km=0.045)
+   counter = comnum.raman_rin_transfer(f, "counter", 10.0, 100.0, 0.25)
+   co["transfer_db"], co["corner_hz"], counter["corner_hz"]   # 7.2 dB, 40.7 MHz, 936 Hz
+
+The model keeps one undepleted pump, a small modulation and constant loss and group
+velocities; the depletion of the pump by the signal, which the reference also treats,
+is left out.
+
+.. [#fludger] C. R. S. Fludger, V. Handerek and R. J. Mears, "Pump to signal RIN
+   transfer in Raman fiber amplifiers," *J. Lightw. Technol.* 19(8), 1140–1148, 2001.
 
 For a lumped module (below) the standard's class is the *discrete Raman amplifier*
 (clause 3.2.1.2, Figure 6), characterised as a discrete optical amplifier of ITU-T

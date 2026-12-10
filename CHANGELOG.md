@@ -8,6 +8,19 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The pump-to-signal RIN transfer of a Raman amplifier,
+  `comnum_channel::optical::raman::RinTransfer` (`rin.rs`) and `comnum.raman_rin_transfer`:
+  the frequency response from the pump intensity noise to the signal intensity noise of
+  a co- or counter-pumped fibre with one undepleted pump, from the on-off gain, the pump
+  loss, the length and the delay per kilometre between the two waves (the walk-off of
+  dispersion and its slope for a co-pump, `walk_off_s_km`; twice the group delay for a
+  counter-pump, `counter_delay_s_km`), with its limits: $20 \log_{10} \ln G$ at zero
+  frequency, the corner frequency $\alpha_p/(2\pi\tau)$ of a long fibre and the dips
+  of a short one. After Fludger, Handerek & Mears 2001 (whose text was not reachable:
+  the equations are derived from the power equations and the card is `unverified`),
+  checked against Bromage 2004, Sec. V-E and Fig. 16: 7.24 dB plateau, 936 Hz
+  counter-pumped and 40.7 MHz co-pumped corners for 100 km of NZDF (1 kHz and 40 MHz in
+  the text). The optical guide ("Pump-to-signal RIN transfer") states the model.
 - The Raman metrics in the vocabulary of ITU-T G.665 (11/2025), *Generic characteristics
   of Raman amplifiers and Raman amplified subsystems*, with the clause of each in the
   rustdoc, in `comnum.raman_profile` and in the optical guide ("The metrics in the words

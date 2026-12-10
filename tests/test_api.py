@@ -925,3 +925,23 @@ def test_raman_profile_gives_the_metrics_of_itu_t_g665():
     assert np.ptp(off["net_gain_db"]) > 0.5
     assert abs(comb["on_off_gain_g665_db"][0] - comb["on_off_gain_db"][0]) > 0.1
     assert np.isneginf(off["mpi_db"]).all()
+
+
+def test_raman_rin_transfer_limits_are_those_of_bromage_2004_fig_16():
+    """Bromage 2004, Sec. V-E: 100 km of NZDF pumped at 1450 nm with 10 dB of on-off gain,
+    corner frequencies of 1 kHz counter-pumped and 40 MHz co-pumped; 7.2 dB at zero
+    frequency in both directions."""
+    f = np.concatenate([[0.0], np.logspace(2, 9, 15)])
+    co = comnum.raman_rin_transfer(
+        f, "co", 10.0, 100.0, 0.25, d_ps_nm_km=4.5, slope_ps_nm2_km=0.045
+    )
+    counter = comnum.raman_rin_transfer(f, "counter", 10.0, 100.0, 0.25)
+    assert abs(co["dc_db"] - 20 * np.log10(np.log(10))) < 1e-9
+    assert abs(co["transfer_db"][0] - 7.24) < 0.01 and abs(counter["transfer_db"][0] - 7.24) < 0.01
+    assert abs(co["corner_hz"] / 40e6 - 1) < 0.05 and abs(counter["corner_hz"] / 1e3 - 1) < 0.1
+    assert abs(co["corner_measured_hz"] / co["corner_hz"] - 1) < 0.01
+    assert np.all(counter["transfer_db"][f > 1e4] < co["transfer_db"][f > 1e4] - 20)
+    with pytest.raises(ValueError):
+        comnum.raman_rin_transfer(f, "sideways", 10.0, 100.0, 0.25)
+    with pytest.raises(ValueError):
+        comnum.raman_rin_transfer(f, "co", 10.0, 0.0, 0.25)

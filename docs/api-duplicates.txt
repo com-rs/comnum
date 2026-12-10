@@ -93,6 +93,7 @@ sequence                2  # Scrambler::sequence (the sequence of a configured s
 ser                     2  # the closed forms of two modulations, mapping::theory and css::theory
 ser_esn0                2  # comnum_mapping::theory (a constellation) / ce_ofdm::theory (the waveform at the SNR of its linear regime, on the former)
 snr                     2  # GnModel::snr (the SNR of a WDM channel) / ce_ofdm::theory::snr (that of a CE-OFDM subcarrier)
+transfer                2  # RinTransfer::transfer (the pump-to-signal RIN transfer at a frequency) / exit::transfer (the extrinsic information transfer of a decoder)
 source                  2  # dvbt::InnerInterleaver::source (the punctured bit a cell carries) / verify::Expectation::source (where an expected value comes from, for the reader): an accessor
 symbol_len              2  # Css::symbol_len / Fhss::symbol_len: the samples per symbol of two waveforms
 trace                   2  # comnum.Chain.trace (Python: a copy of the frame after every block of a chain) / comnum_spec::Spec::trace (the signals at the scope blocks of one trial of a specification): the same verb on different types
