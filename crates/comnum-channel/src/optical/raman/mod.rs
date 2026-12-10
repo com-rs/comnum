@@ -110,6 +110,10 @@
 //! compensate the loss). Without pumps and with [`Raman::isrs`], the profile is the
 //! tilt of the spectrum by ISRS alone.
 //!
+//! The same equations, on a short fibre of high gain efficiency, give the lumped
+//! (discrete) Raman amplifier, [`lumped::LumpedRaman`]: a pumped module after every
+//! span, alone or in front of an EDFA ([`Amplification::Raman`]).
+//!
 //! # Examples
 //! ```
 //! use comnum_channel::optical::fiber::FiberParams;
@@ -144,10 +148,12 @@
 
 mod design;
 mod gain;
+pub mod lumped;
 mod solver;
 
 pub use design::{DESIGN_MAX_ITERATIONS, DESIGN_TOLERANCE, DesignObjective, PumpDesign};
 pub use gain::{RamanGain, RamanResponse};
+pub use lumped::LumpedRaman;
 
 use super::edfa::ase_density;
 use super::fiber::{Amplification, FiberParams};
@@ -566,7 +572,9 @@ impl FieldSpan {
     /// multiple-path interference of double Rayleigh backscattering (a share `1/pols`
     /// of that of the slices, which follows the power of the signal), then the
     /// amplifier, and its ASE where its gain exceeds 1 (`Edfa`, noise figure `nf_db`):
-    /// the noise is drawn from `rng`, none without one.
+    /// the noise is drawn from `rng`, none without one. A lumped Raman module
+    /// ([`Amplification::Raman`]) adds the noise of the span only: the module and its
+    /// EDFA follow ([`LumpedRaman::apply`]).
     pub(crate) fn amplify(
         &self,
         x: &mut [C64],
@@ -576,29 +584,46 @@ impl FieldSpan {
         nf_db: f64,
         rng: Option<&mut Rng>,
     ) {
+        let restoring = match amplification {
+            Amplification::None | Amplification::Raman(_) => None,
+            Amplification::Edfa => Some((self.restoring_gain(), Some(nf_db))),
+            Amplification::Ideal => Some((self.restoring_gain(), None)),
+        };
+        self.amplify_with(x, fs, pols, restoring.as_ref().map(|(g, nf)| (g.as_slice(), *nf)), rng);
+    }
+
+    /// [`FieldSpan::amplify`] with the power gain `gain` of the amplifier at every bin
+    /// (FFT order; 1 everywhere without one) and the noise figure of its ASE, added where
+    /// the gain exceeds 1 (a noiseless gain without one).
+    pub(crate) fn amplify_with(
+        &self,
+        x: &mut [C64],
+        fs: f64,
+        pols: usize,
+        gain: Option<(&[f64], Option<f64>)>,
+        rng: Option<&mut Rng>,
+    ) {
         let n = x.len();
         if n == 0 {
             return;
         }
-        let g = match amplification {
-            Amplification::None => vec![1.0; n],
-            Amplification::Edfa | Amplification::Ideal => self.restoring_gain(),
-        };
+        let unit = vec![1.0; n];
+        let (g, nf_db) = gain.unwrap_or((&unit, None));
         let p = fft::plan(n);
         p.forward(x);
-        for (v, gb) in x.iter_mut().zip(&g) {
+        for (v, gb) in x.iter_mut().zip(g) {
             *v *= gb.sqrt();
         }
         if let Some(rng) = rng {
             let ase = self.profile.ase_at(&self.interp);
             let mpi = RamanProfile::interpolate(&self.profile.mpi_psd(self.slice_hz), &self.interp);
             let share = 1.0 / pols as f64;
-            let nf = db2lin(nf_db);
+            let nf = nf_db.map(db2lin);
             let mut w: Vec<C64> = (0..n).map(|_| rng.complex_gaussian()).collect();
             p.forward(&mut w);
             for (b, (v, wb)) in x.iter_mut().zip(&w).enumerate() {
-                let edfa = match amplification {
-                    Amplification::Edfa if g[b] > 1.0 => ase_density(g[b], nf, self.freqs[b]),
+                let edfa = match nf {
+                    Some(nf) if g[b] > 1.0 => ase_density(g[b], nf, self.freqs[b]),
                     _ => 0.0,
                 };
                 // the spontaneous noise of one polarisation, the share of the double

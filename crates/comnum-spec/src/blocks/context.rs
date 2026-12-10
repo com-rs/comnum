@@ -3,8 +3,9 @@
 
 use super::Params;
 use super::schema::Mapping;
+use comnum_channel::optical::fiber::Amplification;
 use comnum_channel::optical::fiber::FiberParams;
-use comnum_channel::optical::raman::{Direction, Raman, RamanGain, RamanPump, RamanResponse};
+use comnum_channel::optical::raman::{Direction, LumpedRaman, Raman, RamanGain, RamanPump, RamanResponse};
 use comnum_core::{Error, Result, ensure};
 use serde_json::{Map, Value as Json};
 use std::path::PathBuf;
@@ -47,6 +48,21 @@ impl BuildContext {
 
     fn fiber_map(&self, block: Option<&Json>) -> Result<Map<String, Json>> {
         merge_fiber(self.fiber.as_ref(), block)
+    }
+
+    /// The amplification after every span of a block, from its `amplification` value: a
+    /// name (`edfa`, `ideal`, `none`) or the mapping `{raman: {…}}` of a lumped Raman
+    /// amplifier (`LumpedRamanSpec`: the fibre of the module with its own `raman`
+    /// pumps, `edfa_nf_db`, `step_km`).
+    ///
+    /// # Errors
+    /// [`Error::Config`] for another value.
+    pub fn amplification(v: &Json) -> Result<Amplification> {
+        match v {
+            Json::String(s) => s.parse(),
+            Json::Object(_) => AmplificationSpec::parse("amplification", v.clone())?.amplification(),
+            other => Err(Error::Config(format!("amplification: a name or a mapping {{raman: …}}, got {other}"))),
+        }
     }
 
     /// A path relative to the specification.
@@ -108,6 +124,43 @@ impl FiberSpec {
             nf_db: self.nf_db,
             slope_ps_nm2_km: self.slope_ps_nm2_km,
         }
+    }
+}
+
+block_params! {
+    /// The `amplification` mapping of a propagation block: the one kind that takes
+    /// parameters, the lumped Raman amplifier.
+    pub(crate) struct AmplificationSpec {
+        raman: Mapping<LumpedRamanSpec> [required], "a lumped Raman amplifier after every span (see comnum_channel::optical::raman::lumped)";
+    }
+}
+
+impl AmplificationSpec {
+    /// The lumped Raman amplifier.
+    fn amplification(&self) -> Result<Amplification> {
+        Ok(Amplification::Raman(self.raman.parse("amplification raman")?.lumped()?))
+    }
+}
+
+block_params! {
+    /// The module of a lumped Raman amplifier: its fibre (the fields of [`FiberParams`],
+    /// its length `span_km`), whose `raman` mapping holds its pumps, the EDFA after it
+    /// and the step of its split step.
+    pub(crate) struct LumpedRamanSpec {
+        fiber: FiberSpec [flatten], "the fibre of the module (span_km its length) and, in its raman mapping, its pumps and gain";
+        edfa_nf_db: Option<f64> [absent "the module alone"] "dB" >= 3, "an EDFA after the module restores every frequency to its launch power, with this noise figure";
+        step_km: f64 [0.1] "km" > 0, "the step of the split step inside the module";
+    }
+}
+
+impl LumpedRamanSpec {
+    /// The lumped Raman amplifier.
+    fn lumped(&self) -> Result<LumpedRaman> {
+        let raman = match &self.fiber.raman {
+            Some(r) => r.parse("amplification raman")?.raman()?,
+            None => Raman { isrs: false, ..Raman::default() },
+        };
+        Ok(LumpedRaman { fiber: self.fiber.fiber_params(), raman, edfa_nf_db: self.edfa_nf_db, step_km: self.step_km })
     }
 }
 
@@ -299,6 +352,33 @@ mod tests {
         // the choices of a pump are read without case
         let p = PumpSpec::parse("pump", serde_json::json!({"wavelength_nm": 1450, "power_mw": 100, "direction": "CO"}));
         assert_eq!(p.unwrap().pump().unwrap().direction, Direction::Co);
+    }
+
+    #[test]
+    fn the_amplification_is_a_name_or_a_lumped_raman_module() {
+        assert_eq!(BuildContext::amplification(&serde_json::json!("ideal")).unwrap(), Amplification::Ideal);
+        let module = BuildContext::amplification(&serde_json::json!({"raman": {
+            "span_km": 5.0, "alpha_db_km": 0.4, "d_ps_nm_km": -100.0, "gamma_w_km": 5.0,
+            "raman": {"pumps": [{"wavelength_nm": 1450, "power_mw": 250, "direction": "counter", "alpha_db_km": 0.7}],
+                      "gain": {"offsets_thz": [0.0, 40.0], "gain_m_w": [2.56e-13, 2.56e-13], "reference_thz": 206.75},
+                      "isrs": false},
+            "edfa_nf_db": 5.0,
+        }}))
+        .unwrap();
+        let Amplification::Raman(m) = module else { panic!("{module:?}") };
+        assert_eq!((m.fiber.span_km, m.fiber.alpha_db_km, m.edfa_nf_db, m.step_km), (5.0, 0.4, Some(5.0), 0.1));
+        assert_eq!(m.raman.pumps.len(), 1);
+        // without pumps, the module is a loss (no ISRS by default)
+        let plain = BuildContext::amplification(&serde_json::json!({"raman": {"span_km": 5.0}})).unwrap();
+        assert_eq!(plain.lumped().map(|m| m.raman.pumps.len()), Some(0));
+        for bad in [
+            serde_json::json!("raman"),
+            serde_json::json!(3),
+            serde_json::json!({"edfa": {}}),
+            serde_json::json!({"raman": {"span_km": 5.0, "edfa_nf_db": 1.0}}),
+        ] {
+            assert!(BuildContext::amplification(&bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

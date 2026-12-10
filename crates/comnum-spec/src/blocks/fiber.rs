@@ -1,6 +1,6 @@
 //! Single-polarisation fibre propagation and its compensation: linear fibre, split-step Fourier, EDFA, dispersion compensation, digital back-propagation.
 
-use super::{Block, BuildContext, Extension, FIBER_DOC, FiberSpec, Frame, Mapping};
+use super::{Block, BuildContext, Extension, FIBER_DOC, FiberSpec, Frame, Mapping, NameOr};
 use comnum_channel::optical::edfa::Edfa;
 use comnum_channel::optical::fiber::FiberParams;
 use comnum_channel::optical::fiber::linear_fiber_channel;
@@ -87,8 +87,8 @@ impl Block for LinearFiber {
 block_params! {
     /// The amplifiers after every span: the parameters shared by `ssfm` and `manakov`.
     pub(super) struct AmplifierSettings {
-        amplification: String ["edfa"] one_of ["edfa", "ideal", "none"],
-            "edfa (gain αL, ASE), ideal (noiseless gain) or none; with fiber.raman, the amplifier restores every frequency";
+        amplification: NameOr<super::context::AmplificationSpec> ["edfa"],
+            "edfa (gain αL, ASE), ideal (noiseless gain), none, or the mapping {raman: {…}} of a lumped Raman amplifier (the fibre of the module with its raman pumps, edfa_nf_db for the hybrid module); with fiber.raman, the amplifier restores every frequency";
         noise: bool [true], "draw the ASE of the EDFAs and the spontaneous Raman noise";
     }
 }
@@ -96,7 +96,7 @@ block_params! {
 impl AmplifierSettings {
     /// The amplification after every span.
     pub(super) fn amplification(&self) -> Result<Amplification> {
-        self.amplification.parse()
+        BuildContext::amplification(self.amplification.json())
     }
 
     /// Whether the amplifiers and the Raman pumps add their noise.

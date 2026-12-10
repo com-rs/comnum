@@ -4,6 +4,7 @@
 
 use crate::fiber::PyFiber;
 use crate::{FArr, IntoPy, count, farr, fvec, json};
+use comnum::channel::optical::fiber::Amplification;
 use comnum::channel::optical::gn::{
     FormatMoments, GnModel, WdmSpectrum, closed_form_nli_psd, coherence_factor, isrs_closed_form_eta,
     isrs_closed_form_terms,
@@ -48,6 +49,13 @@ use pyo3::types::PyDict;
 /// spontaneous Raman noise plus the ASE of the EDFA that restores every channel, and
 /// the channels are restored to their launch power after every span.
 ///
+/// With ``amplification={"raman": {...}}`` (a lumped Raman amplifier with its
+/// ``edfa_nf_db``, as the ``amplification`` of :class:`Ssfm`), the noise of every span
+/// is that of the span, that of the module solved for the channel powers at its input,
+/// and the ASE of the EDFA that restores the launch power; the module's double Rayleigh
+/// backscattering adds to the multiple-path interference. The module is linear in the
+/// GN model (its nonlinear interference is left out) and needs its EDFA.
+///
 /// With ``modulation`` (a constellation, a name such as ``"16-QAM"``, or
 /// ``"gaussian"``) and optionally its probabilities ``px``, the NLI is that of the EGN
 /// model [3]_: the GN model corrected for the fourth and sixth moments
@@ -66,6 +74,8 @@ use pyo3::types::PyDict;
 ///     coherent (bool): coherent accumulation of the spans.
 ///     resolution_hz (float, optional): step of the integration grid (Hz).
 ///     raman (dict, optional): Raman pumps and ISRS (see :func:`raman_profile`).
+///     amplification (str | dict, optional): ``"edfa"`` (the default) or
+///         ``{"raman": {...}}``, a lumped Raman amplifier with its EDFA (see above).
 ///     modulation (Constellation | str, optional): the modulation format of the EGN
 ///         model.
 ///     px (array_like, optional): the probabilities of its points.
@@ -90,7 +100,7 @@ use pyo3::types::PyDict;
 ///        model of non-linear fiber propagation," *Opt. Express*, 22(13), 16335–16362,
 ///        2014.
 #[pyfunction]
-#[pyo3(signature = (fiber, freqs, power_dbm, symbol_rate, *, rolloff = 0.1, channel = None, coherent = true, resolution_hz = None, raman = None, modulation = None, px = None))]
+#[pyo3(signature = (fiber, freqs, power_dbm, symbol_rate, *, rolloff = 0.1, channel = None, coherent = true, resolution_hz = None, raman = None, amplification = None, modulation = None, px = None))]
 #[allow(clippy::too_many_arguments, reason = "the link, the grid and the options of the model, by keyword")]
 fn gn_model<'py>(
     py: Python<'py>,
@@ -103,6 +113,7 @@ fn gn_model<'py>(
     coherent: bool,
     resolution_hz: Option<f64>,
     raman: Option<&Bound<'py, PyAny>>,
+    amplification: Option<&Bound<'py, PyAny>>,
     modulation: Option<&Bound<'py, PyAny>>,
     px: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Bound<'py, PyDict>> {
@@ -114,8 +125,27 @@ fn gn_model<'py>(
         None => None,
         Some(f) => Some(self::format_moments_of(py, f, px.as_deref())?),
     };
-    let model =
-        GnModel { fiber: fiber.inner.clone(), coherent, resolution_hz, raman: crate::fiber::raman(py, raman)?, egn };
+    let lumped = match amplification {
+        None => None,
+        Some(a) => match crate::fiber::amplification(py, a)? {
+            Amplification::Edfa => None,
+            Amplification::Raman(m) => Some(m),
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "gn_model: the amplification is 'edfa' or a lumped Raman module, got {:?}",
+                    other.name()
+                )));
+            }
+        },
+    };
+    let model = GnModel {
+        fiber: fiber.inner.clone(),
+        coherent,
+        resolution_hz,
+        raman: crate::fiber::raman(py, raman)?,
+        egn,
+        lumped,
+    };
     let spec =
         WdmSpectrum { freqs_hz: freqs, powers_w: powers.iter().map(|p| dbm2w(*p)).collect(), symbol_rate, rolloff };
     let s = py.detach(|| model.summary(&spec, channel)).py()?;

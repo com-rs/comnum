@@ -57,6 +57,24 @@
 //! $P_{\mathrm{opt}} = \left(G_{\mathrm{ASE}} / (2 \eta)\right)^{1/3}$ with $\eta = G_{\mathrm{NLI}}/P^{3}$,
 //! where the NLI is half the ASE.
 //!
+//! With a lumped Raman module after every span ([`GnModel::lumped`], the hybrid module
+//! with an EDFA, see [`super::raman::lumped`]) the noise of a span, both polarisations,
+//! is
+//!
+//! $$
+//! G_{\mathrm{ASE}}^{(1)} = \left(N_{\mathrm{span}} G_{m} + N_{m}\right) G_{e} +
+//!   2\\, (G_{e} - 1)\\, n_{sp} h f, \qquad G_{e} = \frac{1}{G_{\mathrm{span}} G_{m}},
+//! $$
+//!
+//! with $N_{\mathrm{span}}$ and $G_{\mathrm{span}}$ the spontaneous noise and the net
+//! gain of the span (0 and $e^{-\alpha L_{s}}$ without Raman pumps), $N_{m}$ and $G_{m}$
+//! those of the module solved for the channel powers at its input, and the ASE of the
+//! EDFA counted where $G_{e} > 1$; the multiple-path interference adds that of the
+//! module. The module is linear in the GN model: its nonlinear interference is left out
+//! (the split-step solvers include it) and its dispersion does not enter the coherent
+//! accumulation of the NLI of the spans (the model of Poggiolini is that of the
+//! uncompensated link).
+//!
 //! # The EGN model
 //!
 //! The GN model treats the transmitted signal as Gaussian: for QAM formats it
@@ -103,7 +121,7 @@
 
 use super::edfa::ase_density;
 use super::fiber::FiberParams;
-use super::raman::{MPI_COPOLARISED_FRACTION, Raman, RamanProfile};
+use super::raman::{LumpedRaman, MPI_COPOLARISED_FRACTION, Raman, RamanProfile};
 use comnum_core::{Result, ensure, ensure_shape};
 use comnum_math::{C64, db2lin};
 use std::f64::consts::PI;
@@ -263,6 +281,11 @@ pub struct GnModel {
     /// The EGN model: the corrections of the non-Gaussian symbols of this format (see
     /// the module); the GN model if `None`.
     pub egn: Option<FormatMoments>,
+    /// A lumped Raman amplifier after every span, in place of the EDFA of the fibre
+    /// parameters (see the module): its net gain and noise count in the ASE of every
+    /// span, its double Rayleigh backscattering in the multiple-path interference. It
+    /// needs its EDFA ([`LumpedRaman::edfa_nf_db`]), which restores the launch power.
+    pub lumped: Option<LumpedRaman>,
 }
 
 /// The figures of one channel of a WDM link ([`GnModel::summary`]).
@@ -295,7 +318,7 @@ const PROFILE_SEGMENTS: usize = 50;
 impl GnModel {
     /// The model of `fiber` with coherent accumulation and an automatic grid.
     pub fn new(fiber: FiberParams) -> GnModel {
-        GnModel { fiber, coherent: true, resolution_hz: None, raman: None, egn: None }
+        GnModel { fiber, coherent: true, resolution_hz: None, raman: None, egn: None, lumped: None }
     }
 
     /// The ASE power spectral density at the receiver, both polarisations (W/Hz), of
@@ -309,7 +332,9 @@ impl GnModel {
     /// The noise power spectral density at the receiver at channel `ch`, both
     /// polarisations (W/Hz): with [`GnModel::raman`], the spontaneous Raman noise of
     /// every span and the ASE of the EDFA that restores the channel, where the Raman
-    /// gain does not compensate the loss of the span; [`GnModel::ase_psd`] otherwise.
+    /// gain does not compensate the loss of the span; with [`GnModel::lumped`], the
+    /// noise of the span, that of the module and the ASE of its EDFA (see the module);
+    /// [`GnModel::ase_psd`] otherwise.
     ///
     /// # Errors
     /// As [`GnModel::snr`].
@@ -317,18 +342,35 @@ impl GnModel {
         ensure(ch < spectrum.freqs_hz.len(), || {
             format!("no channel {ch}: the spectrum has {} channels", spectrum.freqs_hz.len())
         })?;
-        let profile = self.profile(spectrum)?;
-        Ok(self.ase_with(spectrum, ch, profile.as_ref()))
+        let profiles = self.profiles(spectrum)?;
+        self.ase_with(spectrum, ch, &profiles)
     }
 
-    fn ase_with(&self, spectrum: &WdmSpectrum, ch: usize, profile: Option<&RamanProfile>) -> f64 {
-        let Some(p) = profile else { return self.ase_psd() };
+    fn ase_with(&self, spectrum: &WdmSpectrum, ch: usize, profiles: &Profiles) -> Result<f64> {
         let fib = &self.fiber;
-        let g = db2lin(-p.net_gain_db(ch));
-        // the EDFA restores the channel where the Raman gain does not, both polarisations
-        let edfa =
-            if g > 1.0 { 2.0 * ase_density(g, db2lin(fib.nf_db), fib.fc_hz + spectrum.freqs_hz[ch]) } else { 0.0 };
-        fib.n_spans as f64 * (p.ase_psd[ch] * g + edfa)
+        let f = fib.fc_hz + spectrum.freqs_hz[ch];
+        // the net gain and the spontaneous noise of the span, both polarisations
+        let (g_span, n_span) = match &profiles.span {
+            Some(p) => (db2lin(p.net_gain_db(ch)), p.ase_psd[ch]),
+            None => (1.0 / fib.span_gain(), 0.0),
+        };
+        let (g_module, n_module, nf_db) = if let (Some(m), Some(p)) = (&self.lumped, &profiles.module) {
+            let nf = m.edfa_nf_db.ok_or_else(|| {
+                comnum_core::Error::Config(
+                    "gn model: the lumped Raman module needs its EDFA (edfa_nf_db), which restores the launch power after every span".into(),
+                )
+            })?;
+            (db2lin(p.net_gain_db(ch)), p.ase_psd[ch], nf)
+        } else {
+            if profiles.span.is_none() {
+                return Ok(self.ase_psd());
+            }
+            (1.0, 0.0, fib.nf_db)
+        };
+        // the EDFA restores the channel where the Raman gains do not, both polarisations
+        let g = 1.0 / (g_span * g_module);
+        let edfa = if g > 1.0 { 2.0 * ase_density(g, db2lin(nf_db), f) } else { 0.0 };
+        Ok(fib.n_spans as f64 * ((n_span * g_module + n_module) * g + edfa))
     }
 
     /// The multiple-path interference of double Rayleigh backscattering at the receiver
@@ -342,13 +384,38 @@ impl GnModel {
         ensure(ch < spectrum.freqs_hz.len(), || {
             format!("no channel {ch}: the spectrum has {} channels", spectrum.freqs_hz.len())
         })?;
-        let profile = self.profile(spectrum)?;
-        Ok(self.mpi_with(spectrum, ch, profile.as_ref()))
+        let profiles = self.profiles(spectrum)?;
+        Ok(self.mpi_with(spectrum, ch, &profiles))
     }
 
-    fn mpi_with(&self, spectrum: &WdmSpectrum, ch: usize, profile: Option<&RamanProfile>) -> f64 {
-        let Some(p) = profile else { return 0.0 };
-        self.fiber.n_spans as f64 * MPI_COPOLARISED_FRACTION * p.double_rayleigh[ch] * spectrum.powers_w[ch]
+    fn mpi_with(&self, spectrum: &WdmSpectrum, ch: usize, profiles: &Profiles) -> f64 {
+        let r2: f64 =
+            [&profiles.span, &profiles.module].iter().filter_map(|p| p.as_ref().map(|p| p.double_rayleigh[ch])).sum();
+        self.fiber.n_spans as f64 * MPI_COPOLARISED_FRACTION * r2 * spectrum.powers_w[ch]
+    }
+
+    /// The Raman profiles of one span and of the lumped module after it, the latter
+    /// solved for the channels at the powers leaving the span.
+    fn profiles(&self, spectrum: &WdmSpectrum) -> Result<Profiles> {
+        let span = self.profile(spectrum)?;
+        let module = match &self.lumped {
+            None => None,
+            Some(m) => {
+                spectrum.check()?;
+                let signals: Vec<(f64, f64)> = spectrum
+                    .freqs_hz
+                    .iter()
+                    .zip(&spectrum.powers_w)
+                    .enumerate()
+                    .map(|(ch, (f, p))| {
+                        let g = span.as_ref().map_or(1.0 / self.fiber.span_gain(), |s| db2lin(s.net_gain_db(ch)));
+                        (self.fiber.fc_hz + f, p * g)
+                    })
+                    .collect();
+                Some(m.profile(&signals)?)
+            }
+        };
+        Ok(Profiles { span, module })
     }
 
     /// The Raman profile of the channels of `spectrum` over one span.
@@ -519,10 +586,10 @@ impl GnModel {
             format!("no channel {ch}: the spectrum has {} channels", spectrum.freqs_hz.len())
         })?;
         comnum_core::same_len(spectrum.freqs_hz.len(), spectrum.powers_w.len(), "the channels and their powers")?;
-        let profile = self.profile(spectrum)?;
-        let nli = self.nli_with(spectrum, spectrum.freqs_hz[ch], profile.as_ref())?;
-        let ase = self.ase_with(spectrum, ch, profile.as_ref());
-        let mpi = self.mpi_with(spectrum, ch, profile.as_ref());
+        let profiles = self.profiles(spectrum)?;
+        let nli = self.nli_with(spectrum, spectrum.freqs_hz[ch], profiles.span.as_ref())?;
+        let ase = self.ase_with(spectrum, ch, &profiles)?;
+        let mpi = self.mpi_with(spectrum, ch, &profiles);
         Ok(spectrum.powers_w[ch] / ((ase + nli) * spectrum.symbol_rate + mpi))
     }
 
@@ -537,7 +604,7 @@ impl GnModel {
     pub fn eta(&self, spectrum: &WdmSpectrum, ch: usize) -> Result<f64> {
         let freqs = &spectrum.freqs_hz;
         ensure(ch < freqs.len(), || format!("no channel {ch}: the grid has {} channels", freqs.len()))?;
-        let p = if self.raman.is_some() { RAMAN_REFERENCE_POWER_W } else { 1.0 };
+        let p = if self.raman.is_some() || self.lumped.is_some() { RAMAN_REFERENCE_POWER_W } else { 1.0 };
         let s = WdmSpectrum::uniform(freqs.clone(), p, spectrum.symbol_rate, spectrum.rolloff);
         Ok(self.nli_psd(&s, freqs[ch])? / (p * p * p))
     }
@@ -569,7 +636,7 @@ impl GnModel {
     /// # Errors
     /// As [`GnModel::eta`].
     pub fn optimal_power(&self, spectrum: &WdmSpectrum, ch: usize) -> Result<f64> {
-        let ase = if self.raman.is_some() {
+        let ase = if self.raman.is_some() || self.lumped.is_some() {
             let reference = WdmSpectrum::uniform(
                 spectrum.freqs_hz.clone(),
                 RAMAN_REFERENCE_POWER_W,
@@ -582,6 +649,12 @@ impl GnModel {
         };
         Ok((ase / (2.0 * self.eta(spectrum, ch)?)).cbrt())
     }
+}
+
+/// The Raman profiles of a span and of the lumped module after it.
+struct Profiles {
+    span: Option<RamanProfile>,
+    module: Option<RamanProfile>,
 }
 
 /// The nodes $f + (k_{\mathrm{lo}} + i) \Delta f$, $i = 0, \dots, m - 1$, of an

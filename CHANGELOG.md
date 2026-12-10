@@ -8,6 +8,27 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The lumped (discrete) Raman amplifier, `comnum_channel::optical::raman::LumpedRaman`
+  and the variant `Amplification::Raman` of the amplification after every span: a short
+  pumped fibre module (its own `FiberParams`, its `Raman` pumps and gain, an optional
+  EDFA `edfa_nf_db` for the hybrid Raman/EDFA module). `Ssfm`, `ManakovSsfm` and
+  `ManakovPmd` propagate the field through the module with the same engine as the spans
+  (its loss replaced by the power profile of its pumps, its dispersion, its Kerr effect),
+  add its spontaneous Raman noise and double Rayleigh backscattering, then the EDFA
+  restores every frequency to its launch power; `GnModel::lumped` counts the module's
+  gain and noise in the ASE of every span (the module linear, with its EDFA). The
+  `amplification` key of the `ssfm` and `manakov` blocks and of the `gn_snr_db` theory,
+  and the `amplification` argument of `comnum.Ssfm`, `comnum.ManakovSsfm` and
+  `comnum.gn_model`, take the mapping `{raman: {span_km, alpha_db_km, …, raman: {pumps,
+  gain, …}, edfa_nf_db, step_km}}` besides the names. Checked against Bromage 2004, eq.
+  (3) (the 5 km DCF module at 250 mW: 9.9 dB of net gain, the paper's 10 dB, within
+  1e-3 dB of the closed form), Islam 2002, Fig. 3(a) (20 mW of signal in 5.64 km of DCF:
+  310 and 630 mW of output at 0.6 and 1.0 W of pump, within 6 %), the linear fibre of an
+  unpumped module (1e-12), the noise of a hybrid module on a silent field (3 %) and the
+  GN model of a module whose gain restores the span loss against the EDFA link of the
+  module's noise figure (0.01 dB). The user guide ("Lumped Raman amplifiers") states the
+  model and cites the references (Headley & Agrawal 2005, ch. 4; Emori et al. 1998;
+  Lewis et al. 2000; Hansen et al. 1998; Iqbal et al. 2019).
 - The gallery tutorial `plot_13_raman_model_and_solver`, distributed Raman amplification
   from the equations to the metrics: the coupled power equations and their assumptions,
   the closed form of the undepleted pump (Bromage 2004, eqs. (3)–(5), its SLA and DCF

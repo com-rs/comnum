@@ -424,7 +424,7 @@ class Ssfm(Native):
         fiber (dict): fibre parameters, merged over the `fiber` of the specification (see FiberParams); its `raman` mapping adds Raman pumps and ISRS; keys alpha_db_km, d_ps_nm_km, gamma_w_km, span_km, n_spans, fc_hz, nf_db, slope_ps_nm2_km, raman; default spec fiber
         step_km (float): step [km]; default 1.0
         steps_per_span (int): this number of logarithmic steps per span instead of step_km (Bosco et al. 2000, eq. (6): every step carries the same integrated power, short at the start of the span; double precision); default none
-        amplification (str): edfa (gain αL, ASE), ideal (noiseless gain) or none; with fiber.raman, the amplifier restores every frequency; one of edfa, ideal, none; default edfa
+        amplification (str | dict): edfa (gain αL, ASE), ideal (noiseless gain), none, or the mapping {raman: {…}} of a lumped Raman amplifier (the fibre of the module with its raman pumps, edfa_nf_db for the hybrid module); with fiber.raman, the amplifier restores every frequency; keys raman; default edfa
         noise (bool): draw the ASE of the EDFAs and the spontaneous Raman noise; default true
         precision (str): f64, or f32 (about twice as fast, relative error about 1e-6 √steps; not with Raman); one of f64, f32; default f64
         nonlinear_step (str): the nonlinear phase of a step: the power at its middle (OptiCommPy's ssfm), Optilux's power at the start of the nonlinear block over the effective length of the step, or the trapezoidal mean of the power at its ends (OptiCommPy's manakovSSF, iterated); f64 only for the last two; one of midpoint, effective_length, trapezoidal; default midpoint
@@ -451,7 +451,7 @@ class Ssfm(Native):
         fiber: dict | Var | None = None,
         step_km: float | Var = 1.0,
         steps_per_span: int | Var | None = None,
-        amplification: str | Var = "edfa",
+        amplification: str | dict | Var = "edfa",
         noise: bool | Var = True,
         precision: str | Var = "f64",
         nonlinear_step: str | Var = "midpoint",
@@ -1366,7 +1366,7 @@ class Manakov(Native):
         check_sampling (bool): refuse a signal whose sampling rate or block cannot hold the four-wave mixing and the walk-off of the link (Musetti et al. 2018, Appendix B); default true
         max_iterations (int): trapezoidal iterations per step at most; default 10
         tolerance (float): convergence tolerance of the iterations; default 1e-5
-        amplification (str): edfa (gain αL, ASE), ideal (noiseless gain) or none; with fiber.raman, the amplifier restores every frequency; one of edfa, ideal, none; default edfa
+        amplification (str | dict): edfa (gain αL, ASE), ideal (noiseless gain), none, or the mapping {raman: {…}} of a lumped Raman amplifier (the fibre of the module with its raman pumps, edfa_nf_db for the hybrid module); with fiber.raman, the amplifier restores every frequency; keys raman; default edfa
         noise (bool): draw the ASE of the EDFAs and the spontaneous Raman noise; default true
     """
 
@@ -1403,7 +1403,7 @@ class Manakov(Native):
         check_sampling: bool | Var = True,
         max_iterations: int | Var = 10,
         tolerance: float | Var = 1e-05,
-        amplification: str | Var = "edfa",
+        amplification: str | dict | Var = "edfa",
         noise: bool | Var = True,
     ) -> None:
         _init(

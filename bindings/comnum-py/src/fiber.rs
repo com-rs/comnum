@@ -379,6 +379,13 @@ pub(crate) fn raman_json(j: serde_json::Value) -> PyResult<Option<Raman>> {
     BuildContext::default().raman(Some(&serde_json::json!({ "raman": j }))).py()
 }
 
+/// The amplification after every span: a name (``"edfa"``, ``"ideal"``, ``"none"``) or
+/// the mapping ``{"raman": {...}}`` of a lumped Raman amplifier (the ``amplification``
+/// of the propagation blocks of a specification).
+pub(crate) fn amplification(py: Python<'_>, v: &Bound<'_, PyAny>) -> PyResult<Amplification> {
+    BuildContext::amplification(&json(py, v)?).py()
+}
+
 /// The string of a nonlinear step, as the constructors parse it.
 fn nonlinear_step_name(step: NonlinearStep) -> &'static str {
     match step {
@@ -482,7 +489,16 @@ fn nonlinear_step_name(step: NonlinearStep) -> &'static str {
 /// - `"edfa"`: an EDFA of gain :math:`\alpha L` and the noise figure of the fibre (ASE
 ///   drawn from `rng`, noiseless without one);
 /// - `"ideal"`: a noiseless gain :math:`e^{\alpha L/2}` on the field;
-/// - `"none"`: nothing.
+/// - `"none"`: nothing;
+/// - ``{"raman": {...}}``: a lumped (discrete) Raman amplifier, a short pumped fibre
+///   module (its length ``span_km``, loss, dispersion and ``gamma_w_km``, with its pumps
+///   and gain in its own ``raman`` mapping) through which the field propagates by the
+///   same split step, with the power profile of its pumps in place of the loss, then the
+///   spontaneous Raman noise and the multiple-path interference of the module and, with
+///   ``edfa_nf_db``, an EDFA that restores every frequency to its launch power (the
+///   hybrid Raman/EDFA module); without it the module is alone, with its net gain. See
+///   :func:`raman_profile` for the keys of the ``raman`` mapping of the module and the
+///   user guide, "Lumped Raman amplifiers".
 ///
 /// With ``raman``, the profile of every span (:func:`raman_profile`, solved for slices of
 /// the spectrum of the field at its input) replaces :math:`\alpha` by a gain that depends
@@ -496,7 +512,8 @@ fn nonlinear_step_name(step: NonlinearStep) -> &'static str {
 ///         instead of `step_km` ([4]_, eq. (6)): every step
 ///         carries the same integrated power, short at the start of the span; double
 ///         precision only.
-///     amplification (str): `"edfa"`, `"ideal"` or `"none"`.
+///     amplification (str | dict): `"edfa"`, `"ideal"`, `"none"` or ``{"raman": {...}}``
+///         (a lumped Raman amplifier, see above).
 ///     raman (dict, optional): Raman pumps and ISRS in every span, the keys of
 ///         ``fiber.raman`` in a specification (see :func:`raman_profile`); the amplifier
 ///         after a span then restores every frequency to its launch power.
@@ -543,20 +560,20 @@ impl PySsfm {
                 _ => format!("step_km={}", s.step_km),
             },
             nonlinear_step_name(s.nonlinear),
-            format!("{:?}", s.amplification).to_lowercase(),
+            s.amplification.name(),
             py_bool(s.raman.is_some())
         )
     }
 
     #[new]
-    #[pyo3(signature = (fiber, *, step_km = 1.0, steps_per_span = None, amplification = "edfa", raman = None, nonlinear_step = "midpoint", check_sampling = true))]
+    #[pyo3(signature = (fiber, *, step_km = 1.0, steps_per_span = None, amplification = None, raman = None, nonlinear_step = "midpoint", check_sampling = true))]
     #[allow(clippy::too_many_arguments, reason = "the settings of the link, by keyword")]
     fn new(
         py: Python<'_>,
         fiber: &PyFiber,
         step_km: f64,
         steps_per_span: Option<usize>,
-        amplification: &str,
+        amplification: Option<&Bound<'_, PyAny>>,
         raman: Option<&Bound<'_, PyAny>>,
         nonlinear_step: &str,
         check_sampling: bool,
@@ -568,7 +585,7 @@ impl PySsfm {
             inner: Ssfm {
                 fiber: fiber.inner.clone(),
                 step_km,
-                amplification: amplification.parse::<Amplification>().py()?,
+                amplification: amplification.map_or(Ok(Amplification::Edfa), |a| self::amplification(py, a))?,
                 raman: self::raman(py, raman)?,
                 rule: steps_per_span.map(StepRule::Logarithmic),
                 nonlinear: nonlinear_step.parse::<NonlinearStep>().py()?,
@@ -899,7 +916,9 @@ impl PyManakov {
 ///         step.
 ///     max_iterations (int): trapezoidal iterations per step at most.
 ///     tolerance (float): convergence tolerance of the iterations.
-///     amplification (str): ``"edfa"``, ``"ideal"`` or ``"none"``.
+///     amplification (str | dict): ``"edfa"``, ``"ideal"``, ``"none"`` or
+///         ``{"raman": {...}}``, a lumped Raman amplifier on both polarisations (see
+///         :class:`Ssfm`).
 ///     raman (dict, optional): Raman pumps and ISRS in every span (see
 ///         :func:`raman_profile`).
 ///     check_sampling (bool): refuse a field whose sampling rate is below 3/2 of its
@@ -936,12 +955,12 @@ impl PyManakovSsfm {
             nonlinear_step_name(m.nonlinear),
             m.max_iterations,
             m.tolerance,
-            format!("{:?}", m.amplification).to_lowercase()
+            m.amplification.name()
         )
     }
 
     #[new]
-    #[pyo3(signature = (fiber, *, step_rule = "fwm", fwm_phase = 20.0, bandwidth_hz = None, max_nl_phase = 2e-2, steps_per_span = 100, step_km = None, nonlinear_step = "midpoint", max_iterations = 10, tolerance = 1e-5, amplification = "edfa", raman = None, check_sampling = true))]
+    #[pyo3(signature = (fiber, *, step_rule = "fwm", fwm_phase = 20.0, bandwidth_hz = None, max_nl_phase = 2e-2, steps_per_span = 100, step_km = None, nonlinear_step = "midpoint", max_iterations = 10, tolerance = 1e-5, amplification = None, raman = None, check_sampling = true))]
     #[allow(clippy::too_many_arguments, reason = "the settings of the solver, by keyword")]
     fn new(
         py: Python<'_>,
@@ -955,7 +974,7 @@ impl PyManakovSsfm {
         nonlinear_step: &str,
         max_iterations: usize,
         tolerance: f64,
-        amplification: &str,
+        amplification: Option<&Bound<'_, PyAny>>,
         raman: Option<&Bound<'_, PyAny>>,
         check_sampling: bool,
     ) -> PyResult<Self> {
@@ -982,7 +1001,7 @@ impl PyManakovSsfm {
                 nonlinear: nonlinear_step.parse::<NonlinearStep>().py()?,
                 max_iterations,
                 tolerance,
-                amplification: amplification.parse::<Amplification>().py()?,
+                amplification: amplification.map_or(Ok(Amplification::Edfa), |a| self::amplification(py, a))?,
                 raman: self::raman(py, raman)?,
                 check_sampling,
             },

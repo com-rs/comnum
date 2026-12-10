@@ -77,7 +77,7 @@ occupied_bandwidth      2  # the closed forms of two waveforms, CE-OFDM and CSS
 ofdm                    2  # Dvbt::ofdm (the modulator of a link) / ofdm::dvbt::DvbtFrame::ofdm (builds it for a guard interval)
 plan                    2  # fft::plan (a transform prepared for a size) / wiener::Wiener2d::plan (an interpolator factored for its positions): the same verb, an operator prepared once and applied many times
 power                   2  # comnum_math::power / Signal::power and DualPol::power (comnum-core, which cannot depend on comnum-math, a crate of its layer)
-profile                 5  # the timing profile of a campaign (comnum-spec, and its Python accessors) / GnModel::profile (a Raman profile)
+profile                 6  # the timing profile of a campaign (comnum-spec, and its Python accessors) / GnModel::profile and LumpedRaman::profile (the Raman profile of a span, of a module: both call Raman::solve)
 psd                     4  # comnum_dsp::spectrum::psd (Welch) / ce_ofdm::theory::psd (a closed form) / comnum.plot.psd (draws the former)
 pss                     2  # ofdm::nr::pss (the BPSK m-sequence of length 127 of NR) / ofdm::lte::pss (the Zadoff–Chu sequence of length 62 of LTE): the PSS of two standards
 puncturer               2  # Punctured::puncturer and PuncturedTurbo::puncturer (the pattern of a punctured code) / InnerRate::puncturer (the pattern of a code rate of DVB)

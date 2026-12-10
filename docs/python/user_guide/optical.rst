@@ -629,6 +629,86 @@ the Manakov simulation against it, without and with a counter-pump, within 0.21 
 ``tests/oracle/test_gnpy_oracle.py`` checks the profiles, the noise and the NLI against GNPy.
 The digital back-propagation keeps the profile of lumped amplifiers.
 
+Lumped Raman amplifiers
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. mermaid::
+
+   flowchart LR
+       span["span<br/>transmission fibre"] --> dcf["module: pumped DCF<br/>loss · dispersion · Kerr · pumps"]
+       dcf --> noise["spontaneous Raman noise<br/>double Rayleigh (MPI)"]
+       noise --> edfa["EDFA (optional)<br/>restores the launch power"]
+       edfa --> next["next span"]
+
+A lumped (discrete) Raman amplifier, DRA, is a short fibre of high gain efficiency,
+typically a few kilometres of dispersion-compensating fibre (:math:`C_R \approx 3`
+1/(W·km) against 0.4 for standard fibre), pumped in a module between two spans; it
+amplifies and compensates the dispersion of the span at once [#namiki]_ [#emori]_
+[#lewis]_. The ``amplification`` of ``Ssfm``, ``Manakov`` and :func:`comnum.gn_model`
+takes such a module as a mapping: the fibre of the module (its length ``span_km``, loss,
+dispersion and ``gamma_w_km``), its pumps and gain in its own ``raman`` mapping, and
+``edfa_nf_db`` for the EDFA of a hybrid Raman/EDFA module.
+
+.. code-block:: python
+
+   module = {"raman": {
+       "span_km": 5.0, "alpha_db_km": 0.4, "d_ps_nm_km": -100.0, "gamma_w_km": 5.0,
+       "raman": {"pumps": [{"wavelength_nm": 1450, "power_mw": 250,
+                            "direction": "counter", "alpha_db_km": 0.7}],
+                 "gain": {"slope_w_km_thz": 0.24}, "aeff_um2": 20.0,
+                 "rayleigh_db_km": -34.0},
+       "edfa_nf_db": 4.5,
+   }}
+   link = comnum.Ssfm(comnum.FiberParams(n_spans=3), step_km=1.0, amplification=module)
+   comnum.gn_model(comnum.FiberParams(n_spans=3), comnum.wdm_grid(5, 50e9), 0.0, 32e9,
+                   amplification=module)["snr_db"]
+
+The module is the same coupled power equations as a span, on its own fibre. For every
+signal :math:`k` they give its *net gain* :math:`G_k = P_k(L_m)/P_k(0)` and its *on-off
+gain* :math:`G_k e^{\alpha_k L_m}`; in the small-signal limit with one undepleted pump
+the on-off gain is :math:`\exp(C_R P_p L_{\mathrm{eff},p})` with :math:`L_{\mathrm{eff},p}
+= (1 - e^{-\alpha_p L_m})/\alpha_p` [#bromage]_ (eq. (3): the 5 km of DCF above give
+10 dB of net gain), and the equations keep the depletion of the pump by a strong signal
+(Islam 2002, Fig. 3 [#islam]_). The *noise figure of the module* is that of the
+spontaneous Raman scattering of its pumps [#bromage]_ (eqs. (4) and (9)),
+
+.. math::
+
+   \mathrm{NF}_k = \frac{N_k}{h f_k G_k} + \frac{1}{G_k},
+
+with :math:`N_k` the spontaneous noise of one polarisation at its output: above the 3 dB
+quantum limit, as an EDFA, where a distributed amplifier has a negative effective noise
+figure. ``rayleigh_db_km`` adds the double Rayleigh backscattering of the module, the
+multiple-path interference that limits the gain of a long module [#bromage]_
+[#hansen]_. The simulators propagate the field through the module fibre with the same
+split step as the spans (its dispersion, its Kerr effect with its own :math:`\gamma`,
+which the measurements of a DCF module show [#iqbal]_, and the power profile of its
+pumps in place of the loss), add the noise of the module, then the EDFA restores every
+frequency to its launch power and adds its ASE where its gain exceeds 1. Without
+``edfa_nf_db`` the module is alone and the signals leave with its net gain.
+:func:`comnum.gn_model` takes the module as linear: its gain and noise enter the ASE of
+every span (a module whose gain restores the span loss gives the SNR of an EDFA of the
+module's noise figure), its nonlinear interference is left out, and it needs the EDFA.
+:func:`comnum.raman_profile` on the fibre of the module gives its figures alone.
+
+.. [#namiki] S. Namiki, Y. Emori and A. Oguri, "Discrete Raman amplifiers," ch. 4 of
+   C. Headley and G. P. Agrawal (eds.), *Raman Amplification in Fiber Optical
+   Communication Systems*, Academic Press, 2005.
+.. [#emori] Y. Emori, Y. Akasaka and S. Namiki, "Broadband lossless DCF using Raman
+   amplification pumped by multichannel WDM laser diodes," *Electron. Lett.* 34(22),
+   2145–2146, 1998.
+.. [#lewis] A. S. Y. Lewis, S. V. Chernikov and J. R. Taylor, "Broadband high-gain
+   dispersion compensating Raman amplifier," *Electron. Lett.* 36(16), 1355–1356, 2000.
+.. [#bromage] J. Bromage, "Raman amplification for fiber communications systems," *J.
+   Lightw. Technol.* 22(1), 79–93, 2004.
+.. [#islam] M. N. Islam, "Raman amplifiers for telecommunications," *IEEE J. Sel.
+   Topics Quantum Electron.* 8(3), 548–559, 2002.
+.. [#hansen] P. B. Hansen et al., "Rayleigh scattering limitations in distributed Raman
+   pre-amplifiers," *IEEE Photon. Technol. Lett.* 10(1), 159–161, 1998.
+.. [#iqbal] M. A. Iqbal, M. A. Z. Al-Khateeb, L. Krzczanowicz, I. D. Phillips, P. Harper
+   and W. Forysiak, "Linear and nonlinear noise characterisation of dual stage broadband
+   discrete Raman amplifiers," *J. Lightw. Technol.* 37(14), 3679–3688, 2019.
+
 .. [#agrawal] G. P. Agrawal, *Nonlinear Fiber Optics*, 5th ed., Academic Press, 2013,
    Sec. 2.3.2 and 8.3.1.
 .. [#blow] K. J. Blow and D. Wood, "Theoretical description of transient stimulated

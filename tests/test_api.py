@@ -829,3 +829,71 @@ def test_power_and_the_amplitude_decibels():
     np.testing.assert_allclose(comnum.amp2db(x), comnum.lin2db(x**2))
     c = comnum.Constellation("qam", 16)
     assert c.min_distance == 2.0 and c.normalized().min_distance ** 2 == pytest.approx(0.4)
+
+
+def _dcf_module(pump_mw, edfa_nf_db=None):
+    """The DCF module of Bromage 2004: 5 km, C_R = 3.2 /(W km) (a flat table at 80 µm²),
+    0.4 dB/km at the signal and 0.7 at the pump, one counter-pump at 1450 nm."""
+    module = {
+        "span_km": 5.0,
+        "alpha_db_km": 0.4,
+        "d_ps_nm_km": 0.0,
+        "gamma_w_km": 0.0,
+        "raman": {
+            "pumps": [
+                {
+                    "wavelength_nm": 1450,
+                    "power_mw": pump_mw,
+                    "direction": "counter",
+                    "alpha_db_km": 0.7,
+                }
+            ],
+            "gain": {
+                "offsets_thz": [0.0, 40.0],
+                "gain_m_w": [2.56e-13, 2.56e-13],
+                "reference_thz": 206.75,
+            },
+            "aeff_um2": 80.0,
+            "isrs": False,
+        },
+    }
+    if edfa_nf_db is not None:
+        module["edfa_nf_db"] = edfa_nf_db
+    return {"raman": module}
+
+
+def test_a_lumped_raman_module_is_an_amplification_of_the_links_and_of_the_gn_model():
+    fiber = comnum.FiberParams(span_km=80.0, gamma_w_km=0.0, d_ps_nm_km=0.0)
+    # Bromage 2004, eq. (3): 250 mW give 10 dB of net gain on a weak signal
+    p = comnum.raman_profile(
+        comnum.FiberParams(span_km=5.0, alpha_db_km=0.4),
+        [0.0],
+        -60.0,
+        _dcf_module(250)["raman"]["raman"],
+    )
+    assert abs(p["net_gain_db"][0] - 9.93) < 0.05
+    # the hybrid module restores the launch power of a tone through a lossy span
+    link = comnum.Ssfm(
+        fiber, step_km=10.0, amplification=_dcf_module(250, edfa_nf_db=4.5), check_sampling=False
+    )
+    assert "amplification='raman'" in repr(link)
+    x = 1e-2 * np.exp(2j * np.pi * np.arange(1024) / 64)
+    y = link.propagate(x, 32e9)
+    assert abs(np.mean(np.abs(y) ** 2) / np.mean(np.abs(x) ** 2) - 1) < 1e-6
+    # the module alone: the span loses 16 dB, the module gains 9.93 dB
+    alone = comnum.Ssfm(fiber, step_km=10.0, amplification=_dcf_module(250), check_sampling=False)
+    g = 10 * np.log10(np.mean(np.abs(alone.propagate(x, 32e9)) ** 2) / np.mean(np.abs(x) ** 2))
+    assert abs(g - (9.93 - 16.0)) < 0.1
+    # the GN model needs the EDFA of the module, and counts its noise
+    grid = comnum.wdm_grid(3, 50e9)
+    with pytest.raises(ValueError):
+        comnum.gn_model(fiber, grid, -20.0, 32e9, amplification=_dcf_module(250))
+    hybrid = comnum.gn_model(
+        fiber, grid, -20.0, 32e9, amplification=_dcf_module(250, edfa_nf_db=4.5)
+    )
+    edfa = comnum.gn_model(fiber, grid, -20.0, 32e9)
+    assert hybrid["ase_psd"] > 0 and hybrid["snr_db"] < edfa["snr_db"] + 3
+    with pytest.raises(ValueError):
+        comnum.gn_model(fiber, grid, -20.0, 32e9, amplification="ideal")
+    with pytest.raises(ValueError):
+        comnum.Ssfm(fiber, amplification="raman")

@@ -821,7 +821,7 @@ class ManakovSsfm:
         nonlinear_step: str = ...,
         max_iterations: int = ...,
         tolerance: float = ...,
-        amplification: str = ...,
+        amplification: str | dict[str, Any] | None = ...,
         raman: dict[str, Any] | None = ...,
         check_sampling: bool = ...,
     ) -> None: ...
@@ -1379,7 +1379,7 @@ class Ssfm:
         *,
         step_km: float = ...,
         steps_per_span: int | None = ...,
-        amplification: str = ...,
+        amplification: str | dict[str, Any] | None = ...,
         raman: dict[str, Any] | None = ...,
         nonlinear_step: str = ...,
         check_sampling: Any = ...,
@@ -1904,6 +1904,7 @@ def gn_model(
     coherent: bool = ...,
     resolution_hz: float | None = ...,
     raman: dict[str, Any] | None = ...,
+    amplification: str | dict[str, Any] | None = ...,
     modulation: Constellation | str | None = ...,
     px: ArrayLike | None = ...,
 ) -> dict[str, Any]: ...

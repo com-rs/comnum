@@ -2,6 +2,7 @@
 //! with its own parameters (an unknown parameter is an error).
 
 use crate::blocks::{BuildContext, parse_constellation};
+use comnum_channel::optical::fiber::Amplification;
 use comnum_channel::optical::gn::{FormatMoments, GnModel, WdmSpectrum};
 use comnum_core::{Error, Result, ensure};
 use comnum_mapping::constellation::{Constellation, ConstellationKind};
@@ -32,7 +33,7 @@ pub(super) enum Theory {
     /// The SNR $E_{s}/N_{0}$ (dB) of an SER `target`.
     SnrForSer(Inverse),
     /// The SNR (dB) of the centre channel of a WDM link by the GN model.
-    GnSnrDb(Gn),
+    GnSnrDb(Box<Gn>),
     /// The BER of BPSK or QPSK with maximal-ratio combining of Rayleigh branches.
     BerRayleigh(Rayleigh),
     /// The BER of a coherent binary signal over flat fading, by the MGF of the SNR.
@@ -124,6 +125,10 @@ pub(super) struct Gn {
     power_dbm: f64,
     #[serde(default = "d_true")]
     coherent: bool,
+    /// `edfa` (the default) or the mapping `{raman: {…}}` of a lumped Raman amplifier
+    /// with its EDFA, as the `amplification` of the propagation blocks.
+    #[serde(default)]
+    amplification: Option<Json>,
     /// A constellation (with `mb_lambda` for shaped symbols): the EGN model.
     #[serde(default)]
     format: Option<Json>,
@@ -270,8 +275,26 @@ impl Gn {
                 Some(FormatMoments::of(c.points(), px.as_deref())?)
             }
         };
-        let model =
-            GnModel { coherent: self.coherent, raman: ctx.raman(self.fiber.as_ref())?, egn, ..GnModel::new(fiber) };
+        let lumped = match &self.amplification {
+            None => None,
+            Some(v) => match BuildContext::amplification(v)? {
+                Amplification::Edfa => None,
+                Amplification::Raman(m) => Some(m),
+                other => {
+                    return Err(Error::Config(format!(
+                        "gn_snr_db: the amplification is edfa or a lumped Raman module, got {}",
+                        other.name()
+                    )));
+                }
+            },
+        };
+        let model = GnModel {
+            coherent: self.coherent,
+            raman: ctx.raman(self.fiber.as_ref())?,
+            egn,
+            lumped,
+            ..GnModel::new(fiber)
+        };
         let snr = model.snr(&WdmSpectrum::uniform(freqs, p, self.symbol_rate, self.rolloff), self.n_channels / 2)?;
         Ok(lin2db(snr))
     }

@@ -62,7 +62,7 @@
 //! 1. G. P. Agrawal, *Nonlinear Fiber Optics*, 5th ed., Academic Press, 2013.
 
 use super::edfa::Edfa;
-use super::raman::{FieldSpan, Raman};
+use super::raman::{FieldSpan, LumpedRaman, Raman};
 use comnum_core::ensure;
 use comnum_core::prelude::*;
 use comnum_dsp::compensation::dbp::Dbp;
@@ -209,6 +209,7 @@ pub fn linear_fiber_channel(x: &[C64], fiber: &FiberParams, length_km: f64, fs: 
 /// The amplification after every span of a split-step simulation.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant, reason = "one value per link; the module carries its fibre and pumps")]
 pub enum Amplification {
     /// An EDFA of gain `α L` and the noise figure of the fibre parameters (adds ASE when
     /// a generator is given).
@@ -217,17 +218,26 @@ pub enum Amplification {
     Ideal,
     /// No amplification.
     None,
+    /// A lumped Raman amplifier: a pumped fibre module (its own loss, dispersion, Kerr
+    /// effect and the power profile of its pumps), its spontaneous noise and
+    /// multiple-path interference, then, with [`LumpedRaman::edfa_nf_db`], an EDFA that
+    /// restores every frequency to its launch power (see [`super::raman::lumped`]).
+    Raman(LumpedRaman),
 }
 
 impl std::str::FromStr for Amplification {
     type Err = Error;
 
-    /// `edfa`, `ideal` or `none` (case-insensitive).
+    /// `edfa`, `ideal` or `none` (case-insensitive); a lumped Raman amplifier takes its
+    /// parameters ([`Amplification::Raman`]) and has no name.
     fn from_str(s: &str) -> Result<Amplification> {
         match s.to_ascii_lowercase().as_str() {
             "edfa" => Ok(Amplification::Edfa),
             "ideal" => Ok(Amplification::Ideal),
             "none" => Ok(Amplification::None),
+            "raman" => Err(Error::Config(
+                "amplification raman: a lumped Raman amplifier takes a mapping of its module (fibre, pumps, edfa_nf_db)".into(),
+            )),
             other => Err(Error::Config(format!("amplification must be edfa, ideal or none, got {other:?}"))),
         }
     }
@@ -235,21 +245,40 @@ impl std::str::FromStr for Amplification {
 
 impl Amplification {
     /// The field gain after a span: the EDFA restores the span `α L` of `fiber`, the
-    /// ideal gain restores the simulated `length_km`, and `None` gives 1.
+    /// ideal gain restores the simulated `length_km`, and `None` gives 1. A lumped Raman
+    /// module with an EDFA restores the span as the EDFA does; alone, its gain depends
+    /// on the frequency and on the power, and this flat figure is 1 (the digital
+    /// back-propagation, which calls it, keeps the power profile of lumped amplifiers
+    /// and leaves the module out).
     pub fn field_gain(&self, fiber: &FiberParams, length_km: f64) -> f64 {
         match self {
             Amplification::Edfa => db2lin(fiber.span_gain_db()).sqrt(),
             Amplification::Ideal => (fiber.alpha_np_km() / 2.0 * length_km).exp(),
             Amplification::None => 1.0,
+            Amplification::Raman(m) => match m.edfa_nf_db {
+                Some(_) => db2lin(fiber.span_gain_db()).sqrt(),
+                None => 1.0,
+            },
+        }
+    }
+
+    /// The name of the amplification: `edfa`, `ideal`, `none` or `raman`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Amplification::Edfa => "edfa",
+            Amplification::Ideal => "ideal",
+            Amplification::None => "none",
+            Amplification::Raman(_) => "raman",
         }
     }
 
     /// Amplify the field `e` (√W, sampled at `fs`) after a span: the EDFA of `fiber`
     /// draws its ASE from `rng` (noiseless without one), the ideal gain restores the
-    /// simulated `length_km`.
+    /// simulated `length_km`, the lumped Raman module propagates the field through its
+    /// fibre and, with its EDFA, restores the span `α L` of `fiber`.
     ///
     /// # Errors
-    /// As [`Edfa::apply`].
+    /// As [`Edfa::apply`] and [`super::raman::Raman::solve`].
     pub fn apply(
         &self,
         e: &mut [C64],
@@ -277,6 +306,10 @@ impl Amplification {
                 }
             }
             Amplification::None => {}
+            Amplification::Raman(m) => {
+                let flat = vec![fiber.span_gain(); e.len()];
+                m.apply(&mut [e], fs, &flat, rng)?;
+            }
         }
         Ok(())
     }
@@ -291,7 +324,12 @@ impl Amplification {
 ///   simulated length of the span);
 /// - with `raman`, by the restoring gain of the Raman profile of the span, which is
 ///   solved for the fields at its input over `fiber` and handed to `span` (its
-///   distributed gain).
+///   distributed gain);
+/// - with a lumped Raman module ([`Amplification::Raman`]), the span adds its
+///   spontaneous noise only, then the module propagates every polarisation through its
+///   fibre and its EDFA, if it has one, restores the launch power: the loss of the span
+///   (the profile of a Raman span, the flat `e^{αL}` of `fiber` otherwise) and the net
+///   gain of the module ([`LumpedRaman::apply`]).
 ///
 /// Returns the sum of the values of `span` (the steps taken).
 ///
@@ -309,6 +347,8 @@ pub(crate) fn amplified_spans(
 ) -> Result<usize> {
     let mut total = 0;
     for k in 0..fiber.n_spans {
+        // the gain that restores the loss of the span at every bin, for a lumped module
+        let span_restore: Option<Vec<f64>>;
         if let Some(raman) = raman {
             let views: Vec<&[C64]> = fields.iter().map(|f| f.as_slice()).collect();
             let profile = raman.field_span(fiber, &views, fs)?;
@@ -317,11 +357,21 @@ pub(crate) fn amplified_spans(
             for f in fields.iter_mut() {
                 profile.amplify(f, fs, pols, amplification, fiber.nf_db, rng.as_deref_mut());
             }
+            span_restore = Some(profile.restoring_gain());
         } else {
             total += span(k, fields, None)?;
-            for f in fields.iter_mut() {
-                amplification.apply(f, fiber, length_km, fs, rng.as_deref_mut())?;
+            if !matches!(amplification, Amplification::Raman(_)) {
+                for f in fields.iter_mut() {
+                    amplification.apply(f, fiber, length_km, fs, rng.as_deref_mut())?;
+                }
             }
+            span_restore = None;
+        }
+        if let Amplification::Raman(module) = amplification {
+            let n = fields.first().map_or(0, |f| f.len());
+            let restore = span_restore.unwrap_or_else(|| vec![fiber.span_gain(); n]);
+            let mut views: Vec<&mut [C64]> = fields.iter_mut().map(|f| f.as_mut_slice()).collect();
+            module.apply(&mut views, fs, &restore, rng.as_deref_mut())?;
         }
     }
     Ok(total)
@@ -543,7 +593,9 @@ impl Ssfm {
     /// As [`Ssfm::propagate`], and [`Error::Config`] with Raman amplification (double
     /// precision only).
     pub fn propagate_f32(&self, x: &mut Vec<C64>, fs: f64, rng: Option<&mut Rng>) -> Result<()> {
-        ensure(self.raman.is_none(), || "the Raman amplification is simulated in double precision only".into())?;
+        ensure(self.raman.is_none() && self.amplification.lumped().is_none(), || {
+            "the Raman amplification is simulated in double precision only".into()
+        })?;
         ensure(self.rule.is_none(), || {
             "a step rule is simulated in double precision only (single precision takes the fixed steps of step_km)"
                 .into()
@@ -568,6 +620,7 @@ impl Ssfm {
             Amplification::Ideal => (Amplification::None, Some(self.amplification.field_gain(f, simulated_km) as f32)),
             ref other => (other.clone(), None),
         };
+        // a lumped Raman module is refused above
         let to_f32 = |e: &[C64]| -> Vec<C32> { e.iter().map(|v| C32::new(v.re as f32, v.im as f32)).collect() };
         let to_f64 = |e: &[C32]| -> Vec<C64> { e.iter().map(|v| C64::new(f64::from(v.re), f64::from(v.im))).collect() };
         *x = to_f64(&to_f32(x));
@@ -777,6 +830,7 @@ pub(crate) mod tests {
                     }
                     Amplification::Ideal => e.iter_mut().for_each(|v| *v *= ideal_gain),
                     Amplification::None => {}
+                    Amplification::Raman(_) => unreachable!("single precision refuses a lumped Raman module"),
                 }
             }
             e.iter().map(|v| C64::new(f64::from(v.re), f64::from(v.im))).collect()
