@@ -97,6 +97,26 @@
 //! of the SNR of [`super::gn::GnModel`]. Typical $\kappa$: $10^{-4}$ km⁻¹ (−40 dB/km) for
 //! transmission fibres, up to $5 \cdot 10^{-4}$ for dispersion-compensating fibre.
 //!
+//! # The vocabulary of ITU-T G.665
+//!
+//! The metrics of [`RamanProfile`] follow the definitions of ITU-T G.665 (11/2025),
+//! *Generic characteristics of Raman amplifiers and Raman amplified subsystems*, whose
+//! clauses the methods cite: the **Raman on-off gain** (clause 3.2.3.1, measured at the
+//! gain measurement point as $10 \log_{10}(P_{\mathrm{ON}}/P_{\mathrm{OFF}})$, clause
+//! 6.3), the **net gain** (clause 3.2.3.2, the on-off gain minus the loss between the
+//! reference points), the **effective noise figure** (clause 3.2.5.3, the noise figure
+//! of the equivalent discrete amplifier of Appendix II that gives the same gain and the
+//! same ASE at the end of the fibre) and the **multipath interference** (clause 3.2.5.1,
+//! measured by the methods of Appendix I). Two conventions of the profile differ from
+//! the measurement of the standard, and each method says so: the on-off gain of
+//! [`RamanProfile::on_off_gain_db`] is against the loss of the fibre alone (Bromage
+//! 2004, eq. (5)) where the standard compares with the pumps off, which keeps the
+//! inter-channel scattering of a WDM comb ([`RamanProfile::on_off_gain_g665_db`] is the
+//! standard's); and the net gain is between the ends of the fibre, with no loss of the
+//! pump unit and its connectors. The standard defines no pump-to-signal RIN transfer,
+//! only the RIN of the pump laser (clause 3.2.6.3) and the differential RIN of the
+//! signal due to MPI (clause 3.2.5.2).
+//!
 //! # Use in the links
 //!
 //! [`super::fiber::Ssfm`], [`super::manakov::ManakovSsfm`] and [`super::gn::GnModel`]
@@ -145,6 +165,14 @@
 //! 5. D. Semrau, R. I. Killey and P. Bayvel, "A closed-form approximation of the
 //!    Gaussian noise model in the presence of inter-channel stimulated Raman
 //!    scattering," *J. Lightw. Technol.*, 37(9), 1924–1936, 2019.
+//! 6. ITU-T, *Recommendation G.665 (11/2025): Generic characteristics of Raman
+//!    amplifiers and Raman amplified subsystems*, Geneva, 2026.
+//! 7. S. A. E. Lewis, S. V. Chernikov and J. R. Taylor, "Characterization of double
+//!    Rayleigh scatter noise in Raman amplifiers," *IEEE Photon. Technol. Lett.*, 12(5),
+//!    528–530, 2000.
+//! 8. C. R. S. Fludger and R. J. Mears, "Electrical measurements of multipath
+//!    interference in distributed Raman amplifiers," *J. Lightw. Technol.*, 19(4),
+//!    536–545, 2001.
 
 mod design;
 mod gain;
@@ -237,6 +265,15 @@ pub struct Raman {
     pub rayleigh_db_km: Option<f64>,
 }
 
+impl Raman {
+    /// The same configuration without its pumps: the span with the channels alone, whose
+    /// profile is $P_{\mathrm{OFF}}$ of the on-off gain of ITU-T G.665, clause 6.3
+    /// ([`RamanProfile::on_off_gain_g665_db`]).
+    pub fn pumps_off(&self) -> Raman {
+        Raman { pumps: Vec::new(), ..self.clone() }
+    }
+}
+
 impl Default for Raman {
     /// No pump, the gain of standard single-mode fibre, 80 µm² and the attenuation of the
     /// fibre at every frequency, 300 K, ISRS, steps of
@@ -302,16 +339,44 @@ impl RamanProfile {
         self.log_power[k].iter().map(|l| np2db(*l) + 30.0).collect()
     }
 
-    /// The net gain of signal `k` over the span, $P(L)/P(0)$ (dB).
+    /// The net gain of signal `k` over the span, $P_{k}(L)/P_{k}(0)$ (dB), between the
+    /// two ends of the fibre.
+    ///
+    /// ITU-T G.665 (11/2025), clause 3.2.3.2, defines the net gain as the on-off gain
+    /// "with the loss between the input and output reference points of the amplifier
+    /// subtracted from it", the reference points being the terminals of the pump unit
+    /// (clause 6.3, Figures 1 to 3), so that the insertion loss of the pump unit and of
+    /// its connectors is inside the amplifier. The profile has no component loss: its net
+    /// gain is the net gain of G.665 for an amplifier whose pump unit and connectors are
+    /// lossless, and the loss of the unit is to be subtracted by the caller otherwise.
     pub fn net_gain_db(&self, k: usize) -> f64 {
         let l = &self.log_power[k];
         np2db(l[l.len() - 1] - l[0])
     }
 
     /// The on-off gain of signal `k`: the net gain with the pumps and ISRS against the
-    /// loss alone (dB).
+    /// loss alone (dB), $G_{k} e^{\alpha_{k} L}$, the on-off gain of Bromage 2004, eq.
+    /// (5).
+    ///
+    /// ITU-T G.665 (11/2025), clause 6.3, measures the on-off gain at the gain
+    /// measurement point as $10 \log_{10}(P_{\mathrm{ON}}/P_{\mathrm{OFF}})$, the output
+    /// power with the pumps on over the output power with the pumps off, and the
+    /// inter-channel stimulated Raman scattering of the channels is in both: for one
+    /// signal, or without [`Raman::isrs`], that gain is this one; for a WDM comb with
+    /// ISRS the two differ by the tilt of the unpumped comb, and
+    /// [`RamanProfile::on_off_gain_g665_db`] gives the gain of the standard.
     pub fn on_off_gain_db(&self, k: usize) -> f64 {
         self.net_gain_db(k) + self.span_loss_db(k)
+    }
+
+    /// The Raman on-off gain of signal `k` as ITU-T G.665 (11/2025) defines it (clause
+    /// 3.2.3.1 and clause 6.3): $10 \log_{10}(P_{\mathrm{ON}}/P_{\mathrm{OFF}})$ at the end
+    /// of the span, with `pumps_off` the profile of the same span and signals solved
+    /// without the pumps ([`Raman::pumps_off`]), which keeps the inter-channel
+    /// stimulated Raman scattering in $P_{\mathrm{OFF}}$ as a measurement does. Equal to
+    /// [`RamanProfile::on_off_gain_db`] for one signal or without ISRS.
+    pub fn on_off_gain_g665_db(&self, k: usize, pumps_off: &RamanProfile) -> f64 {
+        self.net_gain_db(k) - pumps_off.net_gain_db(k)
     }
 
     /// The loss of wave `k` over the span without pumps, $\alpha_{k} L$ (dB).
@@ -319,12 +384,19 @@ impl RamanProfile {
         np2db(self.alpha_np_km[k]) * self.z_km[self.z_km.len() - 1]
     }
 
-    /// The noise figure of the span for signal `k` (dB), signal-spontaneous beating and
-    /// shot noise (Bromage 2004, eq. (9)): $\mathrm{NF} = 2 P_{A}^{+}(L)/(h \nu G B) +
-    /// 1/G$ with $P_{A}^{+}$ the spontaneous noise of one polarisation (half of
-    /// [`RamanProfile::ase_psd`]) and $G$ the net gain. For a lossless, undepleted
-    /// amplifier at 0 K it is $2 - 1/G$, the fully inverted amplifier of Islam 2002,
-    /// Sec. II-A (3 dB at high gain). The multiple-path interference is not counted.
+    /// The noise figure of the span for signal `k` (dB), from the input of the fibre to
+    /// its output, signal-spontaneous beating and shot noise (Bromage 2004, eq. (9)):
+    /// $\mathrm{NF} = 2 P_{A}^{+}(L)/(h \nu G B) + 1/G$ with $P_{A}^{+}$ the spontaneous
+    /// noise of one polarisation (half of [`RamanProfile::ase_psd`]) and $G$ the net gain.
+    /// For a lossless, undepleted amplifier at 0 K it is $2 - 1/G$, the fully inverted
+    /// amplifier of Islam 2002, Sec. II-A (3 dB at high gain). The multiple-path
+    /// interference is not counted.
+    ///
+    /// For a lumped module ([`lumped::LumpedRaman`]) this is the noise figure of the
+    /// discrete amplifier between its reference points $A_{i}$ and $A_{o}$ (ITU-T G.665,
+    /// Figure 6, as a discrete optical amplifier of ITU-T G.661). For a distributed
+    /// amplifier the standard defines no noise figure of the span itself, only the
+    /// effective noise figure below.
     pub fn noise_figure_db(&self, k: usize) -> f64 {
         let g = db2lin(self.net_gain_db(k));
         lin2db(self.ase_psd[k] / (PLANCK * self.freqs_hz[k] * g) + 1.0 / g)
@@ -334,8 +406,41 @@ impl RamanProfile {
     /// a discrete amplifier of the on-off gain that, after the unpumped span, would give
     /// the same noise, $\mathrm{NF}_{\mathrm{span}} - \alpha_{k} L$ in dB (Bromage 2004,
     /// eq. (12)); negative for a pumped span.
+    ///
+    /// This is the effective noise figure of ITU-T G.665 (11/2025), clause 3.2.5.3: "the
+    /// noise figure of an equivalent discrete optical amplifier placed at the end of the
+    /// optical fibre, which produces the effective gain and the same ASE output power as
+    /// the distributed amplification" (its Appendix II, Figure II.2), with the effective
+    /// gain the on-off gain of [`RamanProfile::on_off_gain_db`]: in linear units,
+    /// $F_{\mathrm{eff}} = N_{k}/(h f_{k} G_{\mathrm{on\text{-}off}}) + 1/G_{\mathrm{on\text{-}off}}$
+    /// with $N_{k} = 2 P_{A}^{+}(L)$ the spontaneous noise of both polarisations
+    /// ([`RamanProfile::ase_psd`]), which is eq. (12) exactly.
+    /// For a WDM comb with ISRS, [`RamanProfile::effective_noise_figure_g665_db`] takes
+    /// the on-off gain of the standard.
     pub fn effective_noise_figure_db(&self, k: usize) -> f64 {
         self.noise_figure_db(k) - self.span_loss_db(k)
+    }
+
+    /// The effective noise figure of signal `k` (dB) with the on-off gain of ITU-T
+    /// G.665, clause 6.3 ([`RamanProfile::on_off_gain_g665_db`], `pumps_off` the profile
+    /// solved without the pumps): $F = N_{k}/(h f_{k} G) + 1/G$ with $G$ that gain and
+    /// $N_{k}$ the spontaneous noise of both polarisations ([`RamanProfile::ase_psd`]),
+    /// as [`RamanProfile::noise_figure_db`]. Equal to
+    /// [`RamanProfile::effective_noise_figure_db`] for one signal or without ISRS.
+    pub fn effective_noise_figure_g665_db(&self, k: usize, pumps_off: &RamanProfile) -> f64 {
+        let g = db2lin(self.on_off_gain_g665_db(k, pumps_off));
+        lin2db(self.ase_psd[k] / (PLANCK * self.freqs_hz[k] * g) + 1.0 / g)
+    }
+
+    /// The multiple-path interference of signal `k` (dB): $10 \log_{10} R_{k}^{2}$, the
+    /// doubly Rayleigh backscattered power over the signal power at the end of the span
+    /// ([`RamanProfile::double_rayleigh`]), the crosstalk that the measurements of ITU-T
+    /// G.665 (11/2025), Appendix I (the time-domain extinction of Lewis, Chernikov &
+    /// Taylor 2000, the electrical method of Fludger & Mears 2001) report, the "MPI" of
+    /// clause 3.2.5.1 in the discrete-amplifier literature (Iqbal et al. 2019). $-\infty$
+    /// without [`Raman::rayleigh_db_km`].
+    pub fn mpi_db(&self, k: usize) -> f64 {
+        lin2db(self.double_rayleigh[k])
     }
 
     /// The integrated power of wave `k` over the span, $I_{k} = \int_{0}^{L} P_{k}\\, dz$
@@ -1076,6 +1181,38 @@ mod tests {
         let var = y.iter().map(C64::norm_sqr).sum::<f64>() / y.len() as f64;
         let expected = Edfa { gain_db: 10.0, nf_db: fiber.nf_db, fc_hz: fiber.fc_hz }.noise_variance(fs);
         assert!((var / expected - 1.0).abs() < 0.02, "{var} vs {expected}");
+    }
+
+    #[test]
+    fn the_g665_on_off_gain_is_against_the_pumps_off_and_equals_bromage_for_one_signal() {
+        let f = fiber(100.0);
+        let raman = Raman {
+            pumps: vec![RamanPump::at_wavelength(1450.0, 0.4, Direction::Counter)],
+            rayleigh_db_km: Some(-40.0),
+            ..Raman::default()
+        };
+        let one = [(193.4e12, 1e-3)];
+        let on = raman.solve(&f, &one).unwrap();
+        let off = raman.pumps_off().solve(&f, &one).unwrap();
+        assert!(off.ase_psd[0] == 0.0 && off.iterations <= 2);
+        assert!((on.on_off_gain_g665_db(0, &off) - on.on_off_gain_db(0)).abs() < 1e-9);
+        assert!((on.effective_noise_figure_g665_db(0, &off) - on.effective_noise_figure_db(0)).abs() < 1e-9);
+        assert!((on.mpi_db(0) - lin2db(on.double_rayleigh[0])).abs() < 1e-12);
+        // a 10 THz comb with ISRS: the pumps-off output keeps the tilt of the comb, so the
+        // on-off gain of the standard differs from Bromage's by that tilt, channel by channel
+        let comb: Vec<(f64, f64)> = (0..41).map(|i| (188e12 + i as f64 * 250e9, 2e-3)).collect();
+        let on = raman.solve(&f, &comb).unwrap();
+        let off = raman.pumps_off().solve(&f, &comb).unwrap();
+        let tilt_db = off.on_off_gain_db(0) - off.on_off_gain_db(40);
+        assert!(tilt_db > 0.5, "tilt of the unpumped comb {tilt_db}");
+        for k in [0, 20, 40] {
+            let expected = on.on_off_gain_db(k) - off.on_off_gain_db(k);
+            assert!((on.on_off_gain_g665_db(k, &off) - expected).abs() < 1e-9);
+            let g = db2lin(on.on_off_gain_g665_db(k, &off));
+            let nf = lin2db(on.ase_psd[k] / (PLANCK * on.freqs_hz[k] * g) + 1.0 / g);
+            assert!((on.effective_noise_figure_g665_db(k, &off) - nf).abs() < 1e-9);
+        }
+        assert!((on.on_off_gain_g665_db(0, &off) - on.on_off_gain_db(0)).abs() > 0.1);
     }
 }
 

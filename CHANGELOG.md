@@ -8,6 +8,25 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The Raman metrics in the vocabulary of ITU-T G.665 (11/2025), *Generic characteristics
+  of Raman amplifiers and Raman amplified subsystems*, with the clause of each in the
+  rustdoc, in `comnum.raman_profile` and in the optical guide ("The metrics in the words
+  of ITU-T G.665"): `RamanProfile::on_off_gain_g665_db` and
+  `effective_noise_figure_g665_db`, the on-off gain as the standard measures it at its
+  gain measurement point (clause 6.3, the output power with the pumps on over the output
+  power with the pumps off, from a second solution of the span without pumps,
+  `Raman::pumps_off`, which keeps the inter-channel Raman tilt of a WDM comb) and the
+  effective noise figure of clause 3.2.5.3 with that gain; `RamanProfile::mpi_db`, the
+  multipath interference of clause 3.2.5.1 in dB (the double Rayleigh crosstalk that its
+  Appendix I measures). `comnum.raman_profile` returns `on_off_gain_g665_db`,
+  `effective_noise_figure_g665_db` and `mpi_db`. Nothing is renamed: `on_off_gain_db`
+  stays the on-off gain of Bromage 2004, eq. (5), against the loss of the fibre alone
+  (equal to the standard's for one channel or without ISRS), `net_gain_db` the gain
+  between the two ends of the fibre (the standard's net gain, clause 3.2.3.2, for a
+  lossless pump unit) and `effective_noise_figure_db` Bromage's eq. (12), which is the
+  effective noise figure of the standard with that on-off gain; `noise_figure_db`, the
+  noise figure of the span itself, has no counterpart in the standard, and a lumped
+  module is its discrete Raman amplifier (Figure 6), whose gain is the net gain.
 - The lumped (discrete) Raman amplifier, `comnum_channel::optical::raman::LumpedRaman`
   and the variant `Amplification::Raman` of the amplification after every span: a short
   pumped fibre module (its own `FiberParams`, its `Raman` pumps and gain, an optional

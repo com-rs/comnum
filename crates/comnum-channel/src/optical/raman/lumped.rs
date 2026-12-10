@@ -74,6 +74,16 @@
 //! model needs the launch power restored after every span, so there the module has an
 //! EDFA.
 //!
+//! In the words of ITU-T G.665 (11/2025) the module is a *discrete Raman amplifier*
+//! (clause 3.2.1.2, Figure 6: the reference points $A_{i}$ and $A_{o}$ are its input
+//! and output), whose characteristics are those of a discrete optical amplifier of ITU-T
+//! G.661: its gain is the net gain [`RamanProfile::net_gain_db`] between the two ends of
+//! the module fibre and its noise figure is [`RamanProfile::noise_figure_db`]; the on-off
+//! gain is "applicable to distributed Raman amplifiers" (clause 3.2.3.1, note), and the
+//! literature of the modules quotes it as the gain of the pumped fibre against its
+//! passive loss ([`RamanProfile::on_off_gain_db`]). The multipath interference of the
+//! module is [`RamanProfile::mpi_db`] (clause 3.2.5.1).
+//!
 //! Left out, with the reason: the polarisation dependence of the Raman gain (the pumps
 //! are taken depolarised, as in every Raman computation of the library); the gain
 //! saturation beyond the depletion of the pumps that the coupled equations already

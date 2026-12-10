@@ -41,6 +41,8 @@ and compared with the library.
    spaced pumps," *J. Lightw. Technol.* 22(6), 1519–1522, 2004.
 .. [5] V. E. Perlin, H. G. Winful, "Optimal design of flat-gain wide-band fiber Raman
    amplifiers," *J. Lightw. Technol.* 20(2), 250–254, 2002.
+.. [6] ITU-T, *Recommendation G.665 (11/2025): Generic characteristics of Raman
+   amplifiers and Raman amplified subsystems*, Geneva, 2026.
 """
 
 import matplotlib.pyplot as plt
@@ -286,7 +288,10 @@ fig.tight_layout()
 #   negative in dB when the pump does not compensate the whole span.
 # - **On-off gain** :math:`G_{\mathrm{on/off}} = G_{\mathrm{net}}\, e^{\alpha_s L}`: the
 #   ratio of the output powers with the pump on and off, the number a pump is rated by.
-#   In dB, the net gain plus the span loss.
+#   In dB, the net gain plus the span loss. ITU-T G.665 [6]_ measures it that way at its
+#   gain measurement point (clause 6.3); with one channel, as here, its
+#   ``on_off_gain_g665_db`` is this one (over a WDM comb the pumps-off output keeps the
+#   tilt of inter-channel Raman scattering, and the two differ by it).
 #
 # The noise is the spontaneous Raman scattering of the pump, amplified by the rest of the
 # span, with power spectral density per polarisation :math:`P_A^+(L)` ([1]_, eq. (6)).
@@ -298,7 +303,11 @@ fig.tight_layout()
 # - **Effective noise figure** ([1]_, eq. (12)): :math:`\mathrm{NF}_{\mathrm{span}} -
 #   \alpha_s L` in dB, the noise figure of the discrete amplifier that would give the same
 #   noise after the unpumped span. Negative for a pumped span, because the gain acts
-#   where the signal is still strong.
+#   where the signal is still strong. This is the *effective noise figure* of ITU-T
+#   G.665 [6]_ (clause 3.2.5.3): the noise figure of the equivalent discrete amplifier
+#   of its Appendix II, placed at the end of the fibre, with the on-off gain and the
+#   same ASE output. The noise figure of the span itself is not a parameter of the
+#   standard.
 # - **Span plus discrete amplifier** ([1]_, eq. (10), Friis): :math:`\mathrm{NF}_{\mathrm{span}}
 #   + (\mathrm{NF}_2 - 1) / G_{\mathrm{net}}`.
 #

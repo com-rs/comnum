@@ -897,3 +897,31 @@ def test_a_lumped_raman_module_is_an_amplification_of_the_links_and_of_the_gn_mo
         comnum.gn_model(fiber, grid, -20.0, 32e9, amplification="ideal")
     with pytest.raises(ValueError):
         comnum.Ssfm(fiber, amplification="raman")
+
+
+def test_raman_profile_gives_the_metrics_of_itu_t_g665():
+    """ITU-T G.665 (11/2025), clause 6.3 and 3.2.5.3: the on-off gain against the pumps off
+    and the effective noise figure of the equivalent amplifier; equal to Bromage's for one
+    channel, apart by the inter-channel Raman tilt over a comb."""
+    raman = {
+        "pumps": [{"wavelength_nm": 1450, "power_mw": 400, "direction": "counter"}],
+        "rayleigh_db_km": -40.0,
+    }
+    one = comnum.raman_profile(comnum.FiberParams(span_km=100), [0.0], -3.0, raman)
+    assert abs(one["on_off_gain_g665_db"][0] - one["on_off_gain_db"][0]) < 1e-9
+    assert (
+        abs(one["effective_noise_figure_g665_db"][0] - one["effective_noise_figure_db"][0]) < 1e-9
+    )
+    assert abs(one["mpi_db"][0] - 10 * np.log10(one["double_rayleigh"][0])) < 1e-9
+    comb = comnum.raman_profile(
+        comnum.FiberParams(span_km=100), comnum.wdm_grid(41, 250e9), 0.0, raman
+    )
+    off = comnum.raman_profile(
+        comnum.FiberParams(span_km=100), comnum.wdm_grid(41, 250e9), 0.0, {"pumps": []}
+    )
+    np.testing.assert_allclose(
+        comb["on_off_gain_g665_db"], comb["net_gain_db"] - off["net_gain_db"], atol=1e-9
+    )
+    assert np.ptp(off["net_gain_db"]) > 0.5
+    assert abs(comb["on_off_gain_g665_db"][0] - comb["on_off_gain_db"][0]) > 0.1
+    assert np.isneginf(off["mpi_db"]).all()

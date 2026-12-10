@@ -316,9 +316,22 @@ fn format_moments(
 ///     span), ``ase_backward_psd`` (the spontaneous noise emitted towards the input of
 ///     the span, at its start), ``double_rayleigh`` (the effective Rayleigh reflection coefficient of every
 ///     channel, the doubly backscattered power over the signal power at the end of the
-///     span, linear; 0 without ``rayleigh_db_km``), ``noise_figure_db`` (of the span,
-///     [1]_, eq. (9)), ``effective_noise_figure_db`` (the noise figure minus the
-///     loss of the span, eq. (12)) and ``iterations``.
+///     span, linear; 0 without ``rayleigh_db_km``), ``mpi_db`` (the same in dB, the
+///     multipath interference of ITU-T G.665 [4]_, clause 3.2.5.1, as its Appendix I
+///     measures it; ``-inf`` without ``rayleigh_db_km``), ``noise_figure_db`` (of the span
+///     from the input of the fibre to its output, [1]_, eq. (9)),
+///     ``effective_noise_figure_db`` (the noise figure minus the loss of the span, eq.
+///     (12): the effective noise figure of [4]_, clause 3.2.5.3, the noise figure of the
+///     equivalent discrete amplifier of the on-off gain at the end of the fibre),
+///     ``on_off_gain_g665_db`` and ``effective_noise_figure_g665_db`` (the same two
+///     metrics with the on-off gain as [4]_, clause 6.3, measures it: the output power
+///     with the pumps on over the output power with the pumps off, from a second solution
+///     of the span without its pumps, which keeps the inter-channel Raman scattering of
+///     the comb; equal to ``on_off_gain_db`` and ``effective_noise_figure_db`` for one
+///     channel or with ``isrs: False``) and ``iterations``. ``on_off_gain_db`` is the
+///     on-off gain of [1]_, eq. (5), against the loss of the fibre alone, and
+///     ``net_gain_db`` is between the ends of the fibre ([4]_, clause 3.2.3.2, subtracts
+///     the loss of the pump unit and its connectors, which the profile does not have).
 ///
 /// Raises:
 ///     ValueError: for an invalid parameter or input (the message names it).
@@ -329,6 +342,8 @@ fn format_moments(
 ///     .. [2] G. P. Agrawal, *Nonlinear Fiber Optics*, 5th ed., Academic Press, 2013.
 ///     .. [3] V. E. Perlin and H. G. Winful, "Optimal design of flat-gain wide-band fiber
 ///        Raman amplifiers," *J. Lightw. Technol.*, 20(2), 250–254, 2002.
+///     .. [4] ITU-T, *Recommendation G.665 (11/2025): Generic characteristics of Raman
+///        amplifiers and Raman amplified subsystems*, Geneva, 2026.
 ///
 /// Examples:
 ///     >>> import comnum
@@ -350,7 +365,8 @@ fn raman_profile<'py>(
     let r = crate::fiber::raman(py, Some(raman))?.ok_or_else(|| PyValueError::new_err("raman must be a mapping"))?;
     let f = fiber.inner.clone();
     let signals: Vec<(f64, f64)> = freqs.iter().zip(&powers).map(|(fr, p)| (f.fc_hz + fr, dbm2w(*p))).collect();
-    let p = py.detach(|| r.solve(&f, &signals)).py()?;
+    let (p, off) =
+        py.detach(|| r.solve(&f, &signals).and_then(|p| Ok((p, r.pumps_off().solve(&f, &signals)?)))).py()?;
     let d = PyDict::new(py);
     let n_waves = p.log_power.len();
     let n_z = p.z_km.len();
@@ -370,6 +386,12 @@ fn raman_profile<'py>(
     d.set_item("double_rayleigh", farr(py, p.double_rayleigh.clone()))?;
     d.set_item("noise_figure_db", farr(py, (0..n).map(|k| p.noise_figure_db(k)).collect()))?;
     d.set_item("effective_noise_figure_db", farr(py, (0..n).map(|k| p.effective_noise_figure_db(k)).collect()))?;
+    d.set_item("on_off_gain_g665_db", farr(py, (0..n).map(|k| p.on_off_gain_g665_db(k, &off)).collect()))?;
+    d.set_item(
+        "effective_noise_figure_g665_db",
+        farr(py, (0..n).map(|k| p.effective_noise_figure_g665_db(k, &off)).collect()),
+    )?;
+    d.set_item("mpi_db", farr(py, (0..n).map(|k| p.mpi_db(k)).collect()))?;
     d.set_item("iterations", p.iterations)?;
     Ok(d)
 }
@@ -408,7 +430,10 @@ fn raman_profile<'py>(
 ///         and directions, their ``power_mw`` is the initial guess when positive.
 ///     target_on_off_db (float | array_like): the target on-off gain of every channel
 ///         (dB), one value for all or one per channel (the loss of each over the span for
-///         a flat net gain).
+///         a flat net gain); the on-off gain against the loss of the fibre alone, the
+///         ``on_off_gain_db`` of :func:`raman_profile` (not the ``on_off_gain_g665_db``
+///         of the standard, which the design would have to resolve without pumps at every
+///         step).
 ///     objective (str): ``"minimax"`` (the largest gain error) or ``"least_squares"``.
 ///
 /// Returns:

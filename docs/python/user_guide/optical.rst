@@ -537,6 +537,56 @@ figures of a span (Bromage 2004, Figs. 7–8), then the eight pumps of Kidorf et
 over 100 nm, where the pumps feed each other and :func:`comnum.raman_design` sets their
 powers.
 
+The metrics in the words of ITU-T G.665
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The keys of :func:`comnum.raman_profile` follow the definitions of Recommendation
+ITU-T G.665 (11/2025), *Generic characteristics of Raman amplifiers and Raman
+amplified subsystems* [#g665]_, the vocabulary of the data sheets and test reports of
+the amplifiers, with two conventions of the simulation that the standard's measurement
+does not share:
+
+- **Raman on-off gain** (clause 3.2.3.1, measured at the gain measurement point, clause
+  6.3): :math:`10 \log_{10}(P_{\mathrm{ON}}/P_{\mathrm{OFF}})`, the output power with
+  the pumps on over the output power with the pumps off. ``on_off_gain_db`` is the
+  on-off gain of Bromage 2004, eq. (5), the net gain plus the loss :math:`\alpha L` of
+  the fibre alone; ``on_off_gain_g665_db`` is the measurement of the standard, from a
+  second solution of the span without its pumps, which keeps the tilt that the
+  channels give each other by inter-channel Raman scattering. The two are equal for one
+  channel or with ``isrs: False``, and differ by that tilt over a wide comb.
+- **Net gain** (clause 3.2.3.2): the on-off gain minus the loss between the input and
+  output reference points of the amplifier, which are the terminals of the pump unit
+  (its insertion loss and connectors are inside the amplifier, clause 6.3 and Appendix
+  III). ``net_gain_db`` is :math:`P(L)/P(0)` between the two ends of the fibre: the net
+  gain of the standard for a lossless pump unit.
+- **Effective noise figure** (clause 3.2.5.3, Appendix II): the noise figure of an
+  equivalent discrete amplifier at the end of the fibre that produces the effective
+  (on-off) gain and the same ASE output power. ``effective_noise_figure_db``, Bromage's
+  eq. (12), is exactly that quantity, :math:`F = N/(h f\, G_{\mathrm{on/off}}) +
+  1/G_{\mathrm{on/off}}` with :math:`N` the spontaneous noise of both polarisations;
+  ``effective_noise_figure_g665_db`` takes the on-off gain of the standard.
+  ``noise_figure_db``, the noise figure of the span from the input of the fibre to its
+  output (eq. (9)), is not a parameter of the standard, which defines no noise figure
+  of the span itself.
+- **Multipath interference** (clause 3.2.5.1): the double Rayleigh backscattering of the
+  signal, measured by the time-domain extinction or the electrical method of its
+  Appendix I as the ratio of the doubly scattered power to the signal power.
+  ``double_rayleigh`` is that ratio and ``mpi_db`` its value in dB; the simulators count
+  its co-polarised part (5/9) as a noise.
+- The standard defines the **RIN of the pump laser** (clause 3.2.6.3) and the
+  differential RIN of the signal due to MPI (clause 3.2.5.2), not the transfer of the
+  pump RIN to the signal.
+
+For a lumped module (below) the standard's class is the *discrete Raman amplifier*
+(clause 3.2.1.2, Figure 6), characterised as a discrete optical amplifier of ITU-T
+G.661: its gain is ``net_gain_db`` between the ends of the module fibre and its noise
+figure ``noise_figure_db``; the on-off gain is "applicable to distributed Raman
+amplifiers" (clause 3.2.3.1, note) and the literature of the modules quotes it as the
+gain of the pumped fibre against its passive loss.
+
+.. [#g665] ITU-T, *Recommendation G.665 (11/2025): Generic characteristics of Raman
+   amplifiers and Raman amplified subsystems*, Geneva, 2026.
+
 Setting the Raman gain
 ~~~~~~~~~~~~~~~~~~~~~~
 
@@ -664,8 +714,10 @@ dispersion and ``gamma_w_km``), its pumps and gain in its own ``raman`` mapping,
                    amplification=module)["snr_db"]
 
 The module is the same coupled power equations as a span, on its own fibre. For every
-signal :math:`k` they give its *net gain* :math:`G_k = P_k(L_m)/P_k(0)` and its *on-off
-gain* :math:`G_k e^{\alpha_k L_m}`; in the small-signal limit with one undepleted pump
+signal :math:`k` they give its *net gain* :math:`G_k = P_k(L_m)/P_k(0)`, the gain of the
+discrete Raman amplifier of ITU-T G.665 [#g665]_ (Figure 6) between its reference
+points, and its *on-off gain* :math:`G_k e^{\alpha_k L_m}`, the gain of the pumped fibre
+against its passive loss; in the small-signal limit with one undepleted pump
 the on-off gain is :math:`\exp(C_R P_p L_{\mathrm{eff},p})` with :math:`L_{\mathrm{eff},p}
 = (1 - e^{-\alpha_p L_m})/\alpha_p` [#bromage]_ (eq. (3): the 5 km of DCF above give
 10 dB of net gain), and the equations keep the depletion of the pump by a strong signal
