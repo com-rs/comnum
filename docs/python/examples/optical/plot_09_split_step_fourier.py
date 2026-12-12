@@ -23,10 +23,20 @@ solution: dispersion alone (a Gaussian pulse broadens by a known factor), the Ke
 effect alone (self-phase modulation is a known phase), both together (the solitons),
 and then measures how the error of the method falls with the step. Nothing here is
 noise: every curve is deterministic and compared with a formula.
+
+The last figure also draws the split step of OptiCommPy [1]_ on the same signal, from
+its recorded output (``tests/oracle/test_oracle.py``; the gallery never runs it): the
+same symmetric scheme gives the same fields to the rounding, and the recording holds the
+time of each tool on the same machine.
+
+.. [1] E. P. da Silva et al., *OptiCommPy: open-source simulation of fiber optic
+   communications with Python*, version 0.11.0,
+   https://github.com/edsonportosilva/OptiCommPy (``optic.models.channels.ssfm``).
 """
 
 import matplotlib.pyplot as plt
 import numpy as np
+from _gallery_utils import recorded, recorded_provenance, tutorial_16qam_signal
 
 import comnum
 from comnum.plot import BACKGROUND, GREY, MUTED
@@ -225,20 +235,25 @@ print(f"the NMSE grows as h^{slope:.2f}: the field error is of order h^{slope / 
 # of the power at the middle of the step; Optilux applies the phase of the power at the
 # start over the effective length :math:`(1 - e^{-\alpha h})/\alpha` of the step. Both
 # are second order and close to each other: on a 32 GBd 16-QAM signal at 5 dBm over
-# 80 km of standard fibre (0.2 dB/km), a 1 km step leaves an NMSE below :math:`10^{-9}`
-# with either, and the two curves are the same at coarse steps.
-SPS, SYMBOLS = 4, 2048
-rng = comnum.Rng(9)
-c16 = comnum.Constellation("qam", 16).normalized()
-_, s = comnum.symbols(c16, SYMBOLS, rng)
-pulse = comnum.pulse_shape("rrc", SPS, n_taps=1025, rolloff=0.1)
-x = comnum.pnorm(comnum.fir_filter(pulse, comnum.upsample(s, SPS))) * np.sqrt(comnum.dbm2w(5.0))
-fs_link = 32e9 * SPS
+# 80 km of standard fibre (0.2 dB/km, 2048 symbols at 4 samples per symbol), a 1 km step
+# leaves an NMSE below :math:`10^{-9}` with either, and the two curves are the same at
+# coarse steps.
+#
+# The squares are OptiCommPy's ``ssfm`` on the same signal and steps, from its recorded
+# fields: the same scheme (half linear step, the phase of the power at the middle of the
+# step, half linear step), the same fields to :math:`10^{-13}` of the peak, so the same
+# NMSE. The recording also holds the time of one propagation with each tool on the same
+# machine, printed below the figure: the library takes about 40 % of OptiCommPy's time at
+# every step, both in double precision on one thread (an FFT per half step for each).
+x, fs_link = tutorial_16qam_signal()
 link = dict(
     beta2=fiber(BETA2, GAMMA, 80.0).beta2_s2_km, gamma=GAMMA, length_km=80.0, alpha_db_km=0.2
 )
 reference = propagate(x, fs_link, step_km=0.01, **link)
 steps = np.array([10.0, 5.0, 2.0, 1.0, 0.5, 0.2])
+opticommpy = recorded("ssfm_tutorial_lossy_80km")
+assert np.allclose(opticommpy["input"], x, rtol=0, atol=1e-15)
+assert list(opticommpy["steps_km"]) == list(steps)
 fig, ax = plt.subplots()
 for technique, label in [
     ("midpoint", "power at the middle of the step (default)"),
@@ -254,6 +269,21 @@ for technique, label in [
     ]
     ax.loglog(steps, err, "o-", markeredgecolor=BACKGROUND, label=label)
     print(f"{label}: NMSE {err[3]:.1e} at 1 km, {err[0]:.1e} at 10 km")
+tool = recorded_provenance("ssfm_tutorial_lossy_80km")
+err_opticommpy = [
+    np.sum(np.abs(y - reference) ** 2) / np.sum(np.abs(reference) ** 2)
+    for y in np.asarray(opticommpy["fields"])
+]
+ax.loglog(
+    steps,
+    err_opticommpy,
+    ls="none",
+    marker="s",
+    ms=5,
+    color=GREY,
+    markeredgecolor=BACKGROUND,
+    label=f"OptiCommPy {tool['version']} ssfm, recorded",
+)
 ax.set(
     xlabel="step (km)",
     ylabel="NMSE against the 10 m reference",
@@ -261,6 +291,13 @@ ax.set(
 )
 ax.legend()
 fig.tight_layout()
+
+print(f"one propagation over 80 km, {opticommpy['cpu']}, recorded {tool['recorded']}")
+print(f"{'step':>8s} {'OptiCommPy':>12s} {'comnum':>10s} {'ratio':>7s}")
+for h, t_their, t_our in zip(
+    steps, opticommpy["seconds_opticommpy"], opticommpy["seconds_comnum"], strict=True
+):
+    print(f"{h:6.1f} km {1e3 * t_their:9.1f} ms {1e3 * t_our:7.1f} ms {t_their / t_our:6.1f}×")
 
 # %%
 # What to remember

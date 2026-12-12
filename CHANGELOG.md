@@ -8,6 +8,21 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The reference tools on the figures of two tutorials, from their recorded outputs with
+  the computation time of the tool and of comnum on the same machine (the gallery never
+  runs the tools; `tests/oracle/__init__.py`: `timed`, `cpu_name`; `_gallery_utils`:
+  `recorded`, `recorded_provenance`). *Distributed Raman amplification* draws GNPy 3.0.1
+  on its three links, with comnum's coupling matrix (`tests/oracle/test_gnpy_oracle.py`,
+  `comnum_coupling`, the fixtures `raman_tutorial_*`): the Bromage profiles within
+  0.014 dB at 10 m Euler steps, the Kidorf gains within 0.05 dB and spontaneous noise
+  within 0.04 dB at 25 m, and the depleted DCF module of Islam, where GNPy's undamped
+  iteration stops converging above 350 mW of pump (its output below the input up to
+  750 mW, not a number beyond); comnum solves the links 16 to 200 times faster (Apple
+  M6). *The split-step Fourier method* draws OptiCommPy 0.11.0 on its lossy 80 km link
+  (`tests/oracle/test_oracle.py`, the fixture `ssfm_tutorial_lossy_80km`): the same
+  fields to $10^{-13}$ of the peak at every step, comnum in about 40 % of its time. The
+  data of the Kidorf design moved to `_gallery_utils` (`KIDORF_*`, `kidorf_*`), shared
+  by the tutorial and the oracle test.
 - The pump-to-signal RIN transfer of a Raman amplifier,
   `comnum_channel::optical::raman::RinTransfer` (`rin.rs`) and `comnum.raman_rin_transfer`:
   the frequency response from the pump intensity noise to the signal intensity noise of

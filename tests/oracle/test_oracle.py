@@ -35,9 +35,11 @@ import pytest
 
 import comnum
 import oracle as recorded_oracles
-from oracle import DIR, oracle
+from oracle import DIR, cpu_name, oracle, timed
 
 TOOL = "OptiCommPy"
+C0 = 299_792_458.0
+FC = 193.1e12
 
 
 @pytest.mark.parametrize(("ci", "outcome"), [("true", "fail"), ("", "skip")])
@@ -410,6 +412,68 @@ def test_split_step_fourier(amp, gamma):
     ours = comnum.Ssfm(f, step_km=0.5, amplification=amp).propagate(x, 128e9)
     ref = oracle(f"ssfm_{amp}_{gamma}", compute, tool=TOOL)
     np.testing.assert_allclose(ours, ref, rtol=1e-8, atol=1e-12 * np.abs(ref).max())
+
+
+TUTORIAL_STEPS_KM = [10.0, 5.0, 2.0, 1.0, 0.5, 0.2]
+"""The steps of the lossy-link figure of the split-step tutorial."""
+
+
+def test_tutorial_split_step_on_the_lossy_link_with_the_time_of_both_tools():
+    """The last figure of the tutorial *The split-step Fourier method, checked against
+    exact solutions* (docs/python/examples/optical/plot_09_split_step_fourier.py): the
+    16-QAM signal of :func:`_gallery_utils.tutorial_16qam_signal` over 80 km of standard
+    fibre (0.2 dB/km, beta2 = -20 ps²/km at 193.1 THz, 1.3 /W/km) without amplifier, at
+    six steps from 10 km to 200 m. OptiCommPy's ``ssfm`` is the same symmetric split step
+    with the nonlinear phase of the power at the middle of the step: the fields agree to
+    the rounding (1e-13 of the peak). The fixture records its fields, the input, and the
+    time of each tool at every step (median of five runs), which the tutorial quotes."""
+    from _gallery_utils import tutorial_16qam_signal
+
+    x, fs = tutorial_16qam_signal()
+    lam = C0 / FC
+    beta2 = -20e-24
+    f = comnum.FiberParams(
+        alpha_db_km=0.2,
+        d_ps_nm_km=-2 * np.pi * C0 / lam**2 * beta2 * 1e3,
+        gamma_w_km=1.3,
+        span_km=80.0,
+        n_spans=1,
+        fc_hz=FC,
+    )
+
+    def ours(step_km):
+        return comnum.Ssfm(
+            f, step_km=step_km, amplification="none", check_sampling=False
+        ).propagate(x, fs)
+
+    def compute():
+        from optic.models import channels as och
+
+        fields, seconds_opticommpy, seconds_comnum = [], [], []
+        for h in TUTORIAL_STEPS_KM:
+            p = params(
+                Ltotal=80.0, Lspan=80.0, hz=h, alpha=0.2, D=f.d_ps_nm_km, gamma=1.3,
+                Fc=FC, Fs=fs, amp=None, prgsBar=False,
+            )  # fmt: skip
+            y, t_theirs = timed(lambda p=p: och.ssfm(x, p), repeats=5)
+            _, t_ours = timed(lambda h=h: ours(h), repeats=5)
+            fields.append(y)
+            seconds_opticommpy.append(t_theirs)
+            seconds_comnum.append(t_ours)
+        return {
+            "input": x,
+            "steps_km": TUTORIAL_STEPS_KM,
+            "fields": np.array(fields),
+            "seconds_opticommpy": np.array(seconds_opticommpy),
+            "seconds_comnum": np.array(seconds_comnum),
+            "cpu": cpu_name(),
+        }
+
+    ref = oracle("ssfm_tutorial_lossy_80km", compute, tool=TOOL)
+    np.testing.assert_allclose(ref["input"], x, rtol=0, atol=1e-15)
+    for h, theirs in zip(ref["steps_km"], ref["fields"], strict=True):
+        mine = ours(h)
+        np.testing.assert_allclose(mine, theirs, rtol=0, atol=1e-11 * np.abs(theirs).max())
 
 
 WDM_TX = dict(

@@ -35,6 +35,8 @@ import io
 import json
 import os
 import platform
+import subprocess
+import time
 import zipfile
 from collections.abc import Callable
 from functools import cache
@@ -100,6 +102,42 @@ def missing(message: str, *, module: bool = False) -> NoReturn:
 def recorded(name: str) -> Any:
     """The recorded oracle ``tests/oracle/<name>.json`` (and its ``.npz``)."""
     return _load(DIR / f"{name}.json")
+
+
+# ------------------------------------------------------------------- timings
+
+
+def timed(compute: Callable[[], Any], repeats: int = 3) -> tuple[Any, float]:
+    """``compute()`` and its wall time (s): the median of ``repeats`` runs, the value of
+    the last. Recorded next to the outputs of a tool so that the examples of the gallery
+    can quote the time of the tool and of comnum on the same machine (:func:`cpu_name`);
+    a fixture that holds a timing changes at every re-recording."""
+    times = []
+    for _ in range(repeats):
+        start = time.perf_counter()
+        value = compute()
+        times.append(time.perf_counter() - start)
+    return value, float(np.median(times))
+
+
+def cpu_name() -> str:
+    """The processor of this machine, as the benchmarks name it (macOS: ``sysctl``;
+    Linux: ``/proc/cpuinfo``; else :func:`platform.processor`)."""
+    try:
+        out = subprocess.run(
+            ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
+        )
+        if out.returncode == 0 and out.stdout.strip():
+            return out.stdout.strip()
+    except OSError:
+        pass
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+            if line.lower().startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or platform.machine()
 
 
 # ------------------------------------------------------------------------- writing

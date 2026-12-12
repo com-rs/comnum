@@ -34,9 +34,18 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from _gallery_utils import (
+    KIDORF_LAUNCH_DBM,
+    KIDORF_PUMPS_NM,
+    KIDORF_SIGNALS_NM,
+    kidorf_fiber,
+    kidorf_pumps,
+    kidorf_raman,
+    nm2hz,
+)
 
 import comnum
-from oracle import oracle
+from oracle import cpu_name, oracle, timed
 
 TOOL = "GNPy"
 C0 = 299_792_458.0
@@ -98,10 +107,11 @@ def gnpy_pumps(pumps):
 
 
 class Span:
-    """The fibre GNPy's Raman solver reads: the coupling of comnum for the waves of
-    ``freqs``, a uniform attenuation, the pumps."""
+    """The fibre GNPy's Raman solver reads: a coupling matrix for the waves of ``freqs``
+    (by default :func:`coupling`, GNPy's gain spectrum with the depletion of comnum), the
+    attenuation of every wave (``alpha_db_km``, one value or one per wave), the pumps."""
 
-    def __init__(self, length_km, freqs, pumps):
+    def __init__(self, length_km, freqs, pumps, cr=None, alpha_db_km=0.2):
         self.params = NS(length=length_km * 1e3)
         self.lumped_losses = np.array([])
         self.z_lumped_losses = np.array([])
@@ -114,7 +124,8 @@ class Span:
             )
             for q in gnpy_pumps(pumps)
         ]
-        self._cr = coupling(freqs)
+        self._cr = coupling(freqs) if cr is None else np.asarray(cr)
+        self._alpha = np.broadcast_to(np.asarray(alpha_db_km, dtype=float), (len(freqs),))
         self._index = {f: i for i, f in enumerate(freqs)}
 
     def cr(self, f):
@@ -122,7 +133,56 @@ class Span:
         return self._cr[np.ix_(i, i)]
 
     def alpha(self, f):
-        return np.full(len(f), 0.2 / (10 * np.log10(np.e)) / 1e3)
+        i = [self._index[x] for x in f]
+        return self._alpha[i] / (10 * np.log10(np.e)) / 1e3
+
+
+def comnum_coupling(freqs, gain, aeff_um2, isrs=True, n_channels=None):
+    """The coupling matrix of comnum (1/(W m)) for the waves of ``freqs`` with the
+    ``gain`` mapping of :func:`comnum.raman_profile`: :math:`C_{kj} = g_R(f_j - f_k) /
+    A_{\\mathrm{eff}} \\cdot f_j / f_{\\mathrm{ref}}` for :math:`f_j > f_k`, and
+    :math:`C_{jk} = -(f_j / f_k) C_{kj}` (the photon conservation); without ``isrs``, the
+    first ``n_channels`` waves do not couple to each other."""
+    freqs = np.asarray(freqs, dtype=float)
+    n = len(freqs)
+    cr = np.zeros((n, n))
+    for k in range(n):
+        for j in range(n):
+            if freqs[j] <= freqs[k]:
+                continue
+            if not isrs and n_channels is not None and k < n_channels and j < n_channels:
+                continue
+            g = comnum.raman_gain([freqs[j] - freqs[k]], gain, aeff_um2=aeff_um2)
+            c = g["efficiency_w_km"][0] * freqs[j] / g["reference_hz"] / 1e3
+            cr[k, j] = c
+            cr[j, k] = -freqs[j] / freqs[k] * c
+    return cr
+
+
+def gnpy_profiles(span, freqs, n_channels, pch_w, step_m, result_m):
+    """GNPy's numerical solution of the power equations of ``span`` (Euler steps of
+    ``step_m``, the profiles on a grid of ``result_m``): the object of its solver, with
+    ``z``, ``power_profile`` (W, one row per wave) and ``loss_profile``."""
+    from gnpy.core.parameters import SimParams
+    from gnpy.core.science_utils import RamanSolver
+
+    SimParams.set_params(
+        {
+            "raman_params": {
+                "flag": True,
+                "method": "numerical",
+                "result_spatial_resolution": result_m,
+                "solver_spatial_resolution": step_m,
+            }
+        }
+    )
+    si = NS(
+        pch=np.broadcast_to(np.asarray(pch_w, dtype=float), (n_channels,)),
+        frequency=np.asarray(freqs[:n_channels]),
+        baud_rate=np.ones(n_channels),
+        number_of_channels=n_channels,
+    )
+    return RamanSolver.calculate_stimulated_raman_scattering(si, span), si
 
 
 def test_power_profiles_and_spontaneous_noise_of_multi_pump_spans():
@@ -670,3 +730,228 @@ def test_generalized_gn_model_with_counter_pumps(with_pumps):
 
     theirs = oracle(f"ggn_nli_{'counter_pumps' if with_pumps else 'no_pumps'}", compute, tool=TOOL)
     assert abs(10 * np.log10(ours / theirs)) < 0.03
+
+
+# ------------------------------------------------------------------------------------
+# The links of the tutorial "Distributed Raman amplification, from the equations to the
+# metrics" (docs/python/examples/optical/plot_13_raman_model_and_solver.py), recorded
+# with the time of GNPy and of comnum on the same machine: the tutorial draws GNPy's
+# points on its figures and quotes the times. The fixtures hold the inputs the tutorial
+# checks against its own, and change at every re-recording (the timings).
+
+TUTORIAL_STEP_M = {"bromage": 10.0, "islam": 10.0, "kidorf": 25.0}
+"""GNPy's Euler step on each link: converged to the tolerances below (first order)."""
+
+
+def bromage_link():
+    """100 km of standard fibre (0.2 dB/km at 1550 nm) with one counter-pump of 500 mW
+    at 1450 nm (0.22 dB/km), the link of Bromage 2004 Figs. 7-8 as the tutorial
+    builds it."""
+    span = comnum.FiberParams(span_km=100, alpha_db_km=0.2, fc_hz=float(nm2hz(1550)), nf_db=5)
+    pump = {"wavelength_nm": 1450, "power_mw": 500, "direction": "counter", "alpha_db_km": 0.22}
+    return span, pump
+
+
+def test_tutorial_single_counter_pump_profiles_with_the_time_of_both_tools():
+    """The signal and pump profiles along the Bromage link for a weak (-10 dBm) and a
+    strong (+13 dBm, the pump depleted by about 1 dB) signal: GNPy with the measured gain
+    of standard fibre of comnum at 1450 - 1550 nm, Euler steps of 10 m, against
+    :func:`comnum.raman_profile`; the fixture records the time of each (median of three
+    runs)."""
+    span, pump = bromage_link()
+    freqs = [span.fc_hz, float(nm2hz(pump["wavelength_nm"]))]
+    cr = comnum_coupling(freqs, None, 80.0)
+    step_m = TUTORIAL_STEP_M["bromage"]
+
+    def compute():
+        cases = []
+        for launch_dbm in [-10.0, 13.0]:
+            fibre = Span(span.span_km, freqs, [pump], cr, [span.alpha_db_km, pump["alpha_db_km"]])
+            srs, _ = timed(
+                lambda f=fibre, p=launch_dbm: gnpy_profiles(
+                    f, freqs, 1, comnum.dbm2w(p), step_m, 1e3
+                )[0]
+            )
+            _, seconds_gnpy = timed(
+                lambda f=fibre, p=launch_dbm: gnpy_profiles(
+                    f, freqs, 1, comnum.dbm2w(p), step_m, 1e3
+                )[0]
+            )
+            _, seconds_comnum = timed(
+                lambda p=launch_dbm: comnum.raman_profile(
+                    span, [0.0], p, {"pumps": [pump], "isrs": False}
+                )
+            )
+            cases.append(
+                {
+                    "launch_dbm": launch_dbm,
+                    "z_km": srs.z / 1e3,
+                    "power_dbm": 10 * np.log10(srs.power_profile) + 30,
+                    "seconds_gnpy": seconds_gnpy,
+                    "seconds_comnum": seconds_comnum,
+                }
+            )
+        return {
+            "inputs": {"pump": pump, "span_km": span.span_km, "alpha_db_km": span.alpha_db_km},
+            "step_m": step_m,
+            "cpu": cpu_name(),
+            "cases": cases,
+        }
+
+    ref = oracle("raman_tutorial_bromage", compute, tool=TOOL)
+    assert ref["inputs"]["pump"] == pump
+    for case in ref["cases"]:
+        ours = comnum.raman_profile(
+            span, [0.0], case["launch_dbm"], {"pumps": [pump], "isrs": False}
+        )
+        at = np.searchsorted(ours["z_km"], case["z_km"])
+        err = np.abs(np.asarray(case["power_dbm"]) - np.asarray(ours["power_dbm"])[:, at]).max()
+        # Euler at first order: 0.14 dB at 100 m, 0.014 dB at 10 m (both signals)
+        assert err < 2.5e-3 * ref["step_m"], (case["launch_dbm"], err)
+
+
+ISLAM_PUMPS_W = np.linspace(0.05, 1.15, 23)
+"""The pump powers of the tutorial's sweep over Islam 2002 Fig. 3(a)."""
+
+
+def islam_module():
+    """The 5.64 km dispersion-compensating fibre of Islam 2002 Fig. 3 (0.472 dB/km at the
+    1529.5 nm signal, 0.63 at the 1433 nm pump, a flat C_R of 3.109 1/(W km)) as the
+    tutorial builds it: the fibre and the ``gain`` mapping."""
+    dcf = comnum.FiberParams(span_km=5.64, alpha_db_km=0.472, fc_hz=float(nm2hz(1529.5)))
+    g = 3.109 * 80.0 * 1e-12 * 1e-3
+    gain = {
+        "offsets_thz": [0.0, 40.0],
+        "gain_m_w": [g, g],
+        "reference_thz": float(nm2hz(1433)) / 1e12,
+    }
+    return dcf, gain
+
+
+def test_tutorial_depleted_dcf_module_where_gnpy_stops_converging():
+    """The discrete module of Islam 2002 Fig. 3(a): a 20 mW signal, the counter-pump
+    swept from 50 mW to 1.15 W. GNPy's fixed-point iteration (undamped, at most 1000
+    sweeps) agrees with comnum up to 350 mW of pump (within 1 %), then stops converging:
+    the output it returns falls where the figure and comnum's damped relaxation rise,
+    and is not a number from 800 mW on.
+    The fixture records its output and its time at every pump power (one run each,
+    the diverging cases taking seconds)."""
+    dcf, gain = islam_module()
+    freqs = [dcf.fc_hz, float(nm2hz(1433))]
+    cr = comnum_coupling(freqs, gain, 80.0)
+    step_m = TUTORIAL_STEP_M["islam"]
+
+    def pumps_of(watts):
+        return [
+            {
+                "wavelength_nm": 1433,
+                "power_mw": 1e3 * watts,
+                "direction": "counter",
+                "alpha_db_km": 0.63,
+            }
+        ]
+
+    def compute():
+        out_mw, seconds_gnpy, seconds_comnum = [], [], []
+        for watts in ISLAM_PUMPS_W:
+            fibre = Span(dcf.span_km, freqs, pumps_of(watts), cr, [dcf.alpha_db_km, 0.63])
+            srs, t_gnpy = timed(
+                lambda f=fibre: gnpy_profiles(f, freqs, 1, 20e-3, step_m, dcf.span_km * 1e3)[0],
+                repeats=1,
+            )
+            _, t_comnum = timed(
+                lambda w=watts: comnum.raman_profile(
+                    dcf,
+                    [0.0],
+                    comnum.w2dbm(20e-3),
+                    {"pumps": pumps_of(w), "gain": gain, "isrs": False},
+                )
+            )
+            out_mw.append(float(20 * srs.loss_profile[0, -1]))
+            seconds_gnpy.append(t_gnpy)
+            seconds_comnum.append(t_comnum)
+        return {
+            "inputs": {"gain": gain, "span_km": dcf.span_km, "alpha_db_km": dcf.alpha_db_km},
+            "step_m": step_m,
+            "cpu": cpu_name(),
+            "pump_w": ISLAM_PUMPS_W,
+            "output_mw": np.array(out_mw),
+            "seconds_gnpy": np.array(seconds_gnpy),
+            "seconds_comnum": np.array(seconds_comnum),
+        }
+
+    ref = oracle("raman_tutorial_islam_dcf", compute, tool=TOOL)
+    assert ref["inputs"]["gain"] == gain
+    ours = np.array(
+        [
+            20
+            * comnum.db2lin(
+                comnum.raman_profile(
+                    dcf,
+                    [0.0],
+                    comnum.w2dbm(20e-3),
+                    {"pumps": pumps_of(w), "gain": gain, "isrs": False},
+                )["net_gain_db"][0]
+            )
+            for w in ISLAM_PUMPS_W
+        ]
+    )
+    theirs = np.asarray(ref["output_mw"])
+    converged = ISLAM_PUMPS_W <= 0.35
+    # measured: within 1 % up to 350 mW (first-order Euler at 10 m on 5.64 km)
+    np.testing.assert_allclose(theirs[converged], ours[converged], rtol=1.5e-2)
+    # beyond, GNPy's iteration has not converged: 32 to 11 mW (less than the 20 mW
+    # input) up to 750 mW, then not a number, where comnum gives 177 to 771 mW
+    assert np.all(~np.isfinite(theirs[~converged]) | (theirs[~converged] < ours[~converged] / 4))
+
+
+def test_tutorial_kidorf_eight_pumps_with_the_time_of_both_tools():
+    """The optimised design of Kidorf et al. 1999: 100 channels at -3 dBm from 1520 to
+    1619 nm, eight counter-pumps (Fig. 3 powers) over 45 km, the gain of Fig. 1, every
+    wave coupled to every other. GNPy with comnum's coupling matrix, Euler steps of 25 m,
+    against :func:`comnum.raman_profile` (RK4, 250 m): the pump profiles, the net gains
+    and the spontaneous noise; the time of each (median of three runs)."""
+    fiber = kidorf_fiber()
+    pumps = kidorf_pumps(KIDORF_LAUNCH_DBM)
+    raman = kidorf_raman(pumps)
+    rel = list(nm2hz(KIDORF_SIGNALS_NM) - fiber.fc_hz)
+    n = len(rel)
+    ours, _ = timed(lambda: comnum.raman_profile(fiber, rel, -3.0, raman))
+    freqs = list(ours["freqs_hz"])
+    step_m = TUTORIAL_STEP_M["kidorf"]
+
+    def compute():
+        from gnpy.core.science_utils import RamanSolver
+
+        cr = comnum_coupling(freqs, raman["gain"], raman["aeff_um2"])
+        alphas = [fiber.alpha_db_km] * n + [p["alpha_db_km"] for p in pumps]
+        span = Span(fiber.span_km, freqs, pumps, cr, alphas)
+        (srs, si), seconds_gnpy = timed(
+            lambda: gnpy_profiles(span, freqs, n, comnum.dbm2w(-3.0), step_m, 1e3)
+        )
+        ase = RamanSolver.calculate_spontaneous_raman_scattering(si, srs, span)
+        _, seconds_comnum = timed(lambda: comnum.raman_profile(fiber, rel, -3.0, raman))
+        return {
+            "inputs": {"pumps_nm": KIDORF_PUMPS_NM, "launch_dbm": KIDORF_LAUNCH_DBM},
+            "step_m": step_m,
+            "cpu": cpu_name(),
+            "z_km": srs.z / 1e3,
+            "pumps_dbm": 10 * np.log10(srs.power_profile[n:]) + 30,
+            "net_gain_db": 10 * np.log10(srs.loss_profile[:n, -1]),
+            "ase_psd": ase * srs.loss_profile[:n, -1],
+            "seconds_gnpy": seconds_gnpy,
+            "seconds_comnum": seconds_comnum,
+        }
+
+    ref = oracle("raman_tutorial_kidorf", compute, tool=TOOL)
+    assert ref["inputs"]["launch_dbm"] == KIDORF_LAUNCH_DBM
+    at = np.searchsorted(ours["z_km"], ref["z_km"])
+    gain_err = np.abs(np.asarray(ref["net_gain_db"]) - np.asarray(ours["net_gain_db"])).max()
+    pump_err = np.abs(np.asarray(ref["pumps_dbm"]) - np.asarray(ours["power_dbm"])[n:, at]).max()
+    ase_err = np.abs(10 * np.log10(np.asarray(ref["ase_psd"]) / np.asarray(ours["ase_psd"]))).max()
+    print(f"Kidorf: gains {gain_err:.1e} dB, pumps {pump_err:.1e} dB, ASE {ase_err:.1e} dB")
+    # measured at 25 m: 0.041, 0.052 and 0.032 dB (0.17, 0.21 and 0.12 dB at 100 m:
+    # first order); comnum at 250 and 50 m differ by 3e-4 dB
+    assert gain_err < 2.5e-3 * step_m, gain_err
+    assert pump_err < 2.5e-3 * step_m, pump_err
+    assert ase_err < 2.0e-3 * step_m, ase_err

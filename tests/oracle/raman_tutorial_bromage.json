@@ -1,0 +1,47 @@
+{
+ "data": {
+  "cases": [
+   {
+    "launch_dbm": -10.0,
+    "power_dbm": {
+     "__npz__": "data.cases.0.power_dbm"
+    },
+    "seconds_comnum": 0.0009348748717457056,
+    "seconds_gnpy": 0.19179300009272993,
+    "z_km": {
+     "__npz__": "data.cases.0.z_km"
+    }
+   },
+   {
+    "launch_dbm": 13.0,
+    "power_dbm": {
+     "__npz__": "data.cases.1.power_dbm"
+    },
+    "seconds_comnum": 0.0018099581357091665,
+    "seconds_gnpy": 0.3838450419716537,
+    "z_km": {
+     "__npz__": "data.cases.1.z_km"
+    }
+   }
+  ],
+  "cpu": "Apple M6",
+  "inputs": {
+   "alpha_db_km": 0.2,
+   "pump": {
+    "alpha_db_km": 0.22,
+    "direction": "counter",
+    "power_mw": 500,
+    "wavelength_nm": 1450
+   },
+   "span_km": 100.0
+  },
+  "step_m": 10.0
+ },
+ "name": "raman_tutorial_bromage",
+ "npz": "raman_tutorial_bromage.npz",
+ "numpy": "2.5.4",
+ "python": "3.12.15",
+ "recorded": "2026-12-12",
+ "tool": "GNPy",
+ "version": "3.0.1"
+}
