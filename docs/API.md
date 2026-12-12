@@ -3817,7 +3817,7 @@ one layer down, instead of written again (`docs/ARCHITECTURE.md`, placement).
 - `def time(x: Any, *, ax: Axes | None = None, part: str = "iq", fs: float | None = None, start: int = 0, n: int | None = 400, stream: int = 0) -> Axes` — The signal against time.
 - `def psd(x: Any, *, ax: Axes | None = None, fs: float | None = None, nfft: int = 1024, names: tuple[str, ...] = ("x", "y")) -> Axes` — The power spectral density (Welch, Hann window, 50 % overlap) of every stream,
 - `def curves(results: Any, x: str, metric: str, *, by: str | None = None, ax: Axes | None = None, theory: Callable[..., Any] | None = None, errorbars: bool = True, logy: bool | None = None, min_count: int = 0, **condition: Any) -> Axes` — A metric of :class:`comnum.Results` against the variable ``x``, one curve per
-- `def link(fiber: Any, raman: Mapping[str, Any] | None = None, *, channels: Any = None, power_dbm: float | None = None, ax: Axes | None = None) -> Axes` — The schematic of an optical link: the transmitter and its channels, every span
+- `def link(fiber: Any, raman: Mapping[str, Any] | None = None, *, channels: Any = None, power_dbm: float | None = None, amplification: str = "edfa", ax: Axes | None = None) -> Axes` — The schematic of an optical link: the transmitter and its channels, every span
 
 ### `python/comnum/results.py`
 

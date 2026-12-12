@@ -478,12 +478,13 @@ def link(
     *,
     channels: Any = None,
     power_dbm: float | None = None,
+    amplification: str = "edfa",
     ax: Axes | None = None,
 ) -> Axes:
     """The schematic of an optical link: the transmitter and its channels, every span
     with its length and loss, the Raman pumps launched into each span through their
     couplers (co-propagating at the input, counter-propagating at the output), the
-    amplifier after each span, the receiver.
+    amplifier after each span when there is one, the receiver.
 
     The drawing follows the parameters that :func:`comnum.raman_profile`,
     :func:`comnum.gn_model` and the fibre blocks read, so a tutorial draws the system it
@@ -502,6 +503,10 @@ def link(
             transmitter as a count and a spacing.
         power_dbm (float | None): the launch power per channel, written on the
             transmitter.
+        amplification (str): what follows each span, as the ``amplification`` of
+            :class:`comnum.Ssfm`: ``"edfa"`` (the amplifier with its gain and noise
+            figure), ``"ideal"`` (the gain alone, without noise) or ``"none"`` (no
+            amplifier drawn).
         ax (matplotlib.axes.Axes | None): the axes (a new figure by default).
 
     Returns:
@@ -603,17 +608,17 @@ def link(
         if counter:
             coupler(x + width - 0.45, counter, False)
         x += width
-        # the amplifier: a triangle, its gain and its noise figure
-        ax.add_patch(Polygon([[x, y - 0.3], [x, y + 0.3], [x + 0.5, y]], closed=True,
-                             facecolor=BLUE, edgecolor=BLUE, zorder=3))  # fmt: skip
-        text(
-            x + 0.25,
-            y - 0.95,
-            f"EDFA {fiber.span_gain_db:g} dB\nNF {fiber.nf_db:g} dB",
-            va="top",
-            color=BLUE,
-        )
-        x += 0.5
+        if amplification != "none":
+            # the amplifier: a triangle, its gain and its noise figure
+            ax.add_patch(Polygon([[x, y - 0.3], [x, y + 0.3], [x + 0.5, y]], closed=True,
+                                 facecolor=BLUE, edgecolor=BLUE, zorder=3))  # fmt: skip
+            label = (
+                f"EDFA {fiber.span_gain_db:g} dB\nNF {fiber.nf_db:g} dB"
+                if amplification == "edfa"
+                else f"ideal gain {fiber.span_gain_db:g} dB"
+            )
+            text(x + 0.25, y - 0.95, label, va="top", color=BLUE)
+            x += 0.5
         if k != drawn[-1]:
             ax.plot([x, x + 0.3], [y, y], color=INK, linewidth=1.8)
             x += 0.3

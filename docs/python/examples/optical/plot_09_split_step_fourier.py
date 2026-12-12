@@ -1,33 +1,29 @@
 """
-The split-step Fourier method, checked against exact solutions
-==============================================================
+The split-step Fourier method, against exact solutions and OptiCommPy
+=====================================================================
 
-Light in a single-mode fibre obeys the nonlinear Schrödinger equation (NLSE),
+Every link simulation of the optical examples propagates its signal with
+:class:`comnum.Ssfm`, the split-step Fourier solver of the nonlinear Schrödinger
+equation. This page builds that solver in the same order as the Raman page: the
+scenario, the model and its exact solutions, how the library implements the method,
+the results against those solutions, and the same propagation by OptiCommPy [1]_ with
+the computation time of both tools.
 
-.. math::
+OptiCommPy's ``ssfm`` is the same symmetric scheme: its fields on the link of this page
+were recorded once, with its time and that of comnum on the same machine
+(``tests/oracle/test_oracle.py``; the gallery reads the file and never runs it), and
+are drawn as grey squares.
 
-   \\frac{\\partial A}{\\partial z} = -\\frac{\\alpha}{2} A
-   - j\\frac{\\beta_2}{2}\\frac{\\partial^2 A}{\\partial t^2} + j\\gamma|A|^2 A,
+**Checks.**
 
-with the attenuation :math:`\\alpha`, the group-velocity dispersion :math:`\\beta_2` and
-the Kerr coefficient :math:`\\gamma` (G. P. Agrawal, *Nonlinear Fiber Optics*, Ch. 2).
-The linear part is diagonal in frequency, the nonlinear part is diagonal in time, and
-neither has a closed-form solution together: the split-step Fourier method advances
-the field by small steps :math:`h`, each a half linear step in the frequency domain, a
-nonlinear phase rotation :math:`e^{j\\gamma|A|^2 h}` in the time domain, and another
-half linear step (the *symmetric* split step, Agrawal Sec. 2.4). :class:`comnum.Ssfm`
-is that solver, used by the link simulations of the other examples.
-
-This tutorial checks it piece by piece against the cases where the NLSE has an exact
-solution: dispersion alone (a Gaussian pulse broadens by a known factor), the Kerr
-effect alone (self-phase modulation is a known phase), both together (the solitons),
-and then measures how the error of the method falls with the step. Nothing here is
-noise: every curve is deterministic and compared with a formula.
-
-The last figure also draws the split step of OptiCommPy [1]_ on the same signal, from
-its recorded output (``tests/oracle/test_oracle.py``; the gallery never runs it): the
-same symmetric scheme gives the same fields to the rounding, and the recording holds the
-time of each tool on the same machine.
+- Dispersion alone and the Kerr effect alone: the simulated fields match the closed
+  forms to the arithmetic (NMSE below :math:`10^{-30}`).
+- Solitons: the fundamental soliton keeps its shape and the second-order soliton
+  recovers it after one period (power NMSE below :math:`10^{-7}` with 10 m steps).
+- The error of the method is of order :math:`h^2` on the field (measured
+  :math:`h^{1.9}`).
+- OptiCommPy on the lossy 80 km link: the same fields to :math:`10^{-13}` of the peak
+  at every step, in about 2.5 times the computation time.
 
 .. [1] E. P. da Silva et al., *OptiCommPy: open-source simulation of fiber optic
    communications with Python*, version 0.11.0,
@@ -43,7 +39,7 @@ from comnum.plot import BACKGROUND, GREY, MUTED
 
 C = 299_792_458.0
 FC = 193.1e12
-T0 = 10e-12  # the width of the pulses (s)
+T0 = 10e-12  # the width of the test pulses (s)
 BETA2 = -20e-24  # s²/km, anomalous dispersion
 GAMMA = 1.3  # 1/(W km)
 
@@ -66,9 +62,78 @@ def fiber(
     return f
 
 
+# %%
+# The scenario
+# ------------
+#
+# A 32 GBd 16-QAM channel at 5 dBm over 80 km of standard single-mode fibre at
+# 193.1 THz: 0.2 dB/km, :math:`\beta_2 = -20` ps²/km (:math:`D` = 15.6 ps/(nm·km)),
+# :math:`\gamma = 1.3` /W/km, without amplifier, 2048 symbols at 4 samples per symbol.
+# This is the link the method is timed on at the end. Before that, the method is checked
+# on three pulses for which the equation has an exact solution: a Gaussian pulse of
+# 10 ps in the same fibre without the Kerr effect, the same pulse without dispersion,
+# and the solitons that balance both.
+x, fs_link = tutorial_16qam_signal()
+link_fiber = fiber(BETA2, GAMMA, 80.0, alpha_db_km=0.2)
+ax = comnum.plot.link(link_fiber, channels=[0.0], power_dbm=5.0, amplification="none")
+
+# %%
+# The model
+# ---------
+#
+# The envelope :math:`A(z, t)` of the field (W\ :sup:`1/2`) obeys the nonlinear
+# Schrödinger equation (NLSE; G. P. Agrawal, *Nonlinear Fiber Optics*, Ch. 2),
+#
+# .. math::
+#
+#    \frac{\partial A}{\partial z} = -\frac{\alpha}{2} A
+#    - j\frac{\beta_2}{2}\frac{\partial^2 A}{\partial t^2} + j\gamma|A|^2 A,
+#
+# with the attenuation :math:`\alpha` (1/km), the group-velocity dispersion
+# :math:`\beta_2` (s²/km) and the Kerr coefficient :math:`\gamma` (1/(W·km)); :math:`t`
+# is the time in the frame moving at the group velocity. The model neglects the
+# dispersion slope, polarisation and the Raman response of the glass, which the Manakov
+# solver and the Raman examples add.
+#
+# Three cases solve exactly, and are the checks below.
+#
+# - **Dispersion alone** (:math:`\gamma = 0`): the equation is linear and diagonal in
+#   frequency; a Gaussian pulse of width :math:`T_0` broadens by
+#   :math:`\sqrt{1 + (z/L_D)^2}`, :math:`L_D = T_0^2/|\beta_2|` the dispersion length
+#   (eq. (3.2.10)), 5 km here.
+# - **The Kerr effect alone** (:math:`\beta_2 = 0`): the equation is diagonal in time;
+#   the envelope is unchanged and gains the phase :math:`\gamma|A|^2 L_{\mathrm{eff}}`
+#   (eq. (4.1.7)), which sweeps the instantaneous frequency across the pulse.
+# - **Both together**, anomalous dispersion: the fundamental soliton
+#   :math:`\sqrt{P_0}\,\mathrm{sech}(t/T_0)` with :math:`P_0 = |\beta_2|/(\gamma
+#   T_0^2)` keeps its shape (Sec. 5.2); with four times that power the second-order
+#   soliton breathes and recovers its shape after the period :math:`z_0 = \frac{\pi}{2}
+#   L_D`.
+#
+# In the library
+# --------------
+#
+# The two parts of the equation have no closed solution together, but each has one
+# alone: the split-step Fourier method advances the field by steps :math:`h`, each a
+# half linear step :math:`e^{(-\alpha/2 + j\beta_2\omega^2/2)\,h/2}` in the frequency
+# domain, the nonlinear phase rotation :math:`e^{j\gamma|A|^2 h}` in the time domain,
+# and another half linear step (the *symmetric* split step, Agrawal Sec. 2.4). The
+# local error is of order :math:`h^3`, the error over a fixed length of order
+# :math:`h^2`, and each step costs two FFTs.
+#
+# :class:`comnum.Ssfm` is that solver: a :class:`comnum.FiberParams` (the fibre and the
+# number of spans), the ``step_km``, the ``amplification`` after each span (``"edfa"``
+# with noise, ``"ideal"``, ``"none"``) and the ``nonlinear_step``: the phase of the power
+# at the middle of the step (``"midpoint"``, the default, which is also what OptiCommPy
+# does) or the phase of the power at the start over the effective length
+# :math:`(1 - e^{-\alpha h})/\alpha` of the step (``"effective_length"``, as Optilux).
+# ``propagate(x, fs)`` returns the field after the link; on a modulated signal it checks
+# that the sampling rate holds the broadened spectrum (``check_sampling``), a check that
+# the isolated test pulses below switch off.
+
+
 def propagate(a, fs, beta2, gamma, length_km, step_km, alpha_db_km=0.0, nonlinear_step="midpoint"):
-    """The field after `length_km` of fibre, without amplifier (the sampling check of
-    the link simulations is off: these pulses are not a modulated signal)."""
+    """The field after `length_km` of fibre, without amplifier."""
     link = comnum.Ssfm(
         fiber(beta2, gamma, length_km, alpha_db_km),
         step_km=step_km,
@@ -85,11 +150,11 @@ t = (np.arange(N) - N // 2) / FS
 L_D = T0**2 / abs(BETA2)  # the dispersion length, 5 km
 
 # %%
-# Dispersion alone: a Gaussian pulse broadens as :math:`\sqrt{1 + (z/L_D)^2}`
-# ---------------------------------------------------------------------------
+# Results: dispersion alone
+# -------------------------
+#
 # Without the Kerr effect the linear step is exact, whatever its length: the simulated
-# pulse and the closed form (Agrawal, eq. (3.2.10)) agree to the arithmetic. The
-# dispersion length :math:`L_D = T_0^2/|\beta_2|` is 5 km for a 10 ps pulse.
+# pulse and the closed form agree to the arithmetic.
 p0 = 1e-3
 gaussian = np.sqrt(p0) * np.exp(-(t**2) / (2 * T0**2)) + 0j
 fig, ax = plt.subplots()
@@ -124,13 +189,12 @@ print(
 )
 
 # %%
-# The Kerr effect alone: self-phase modulation
-# --------------------------------------------
-# Without dispersion the nonlinear step is exact too: the field keeps its envelope and
-# gains the phase :math:`\gamma|A|^2 L_{\mathrm{eff}}` (Agrawal, eq. (4.1.7)). That phase
-# follows the pulse, so the instantaneous frequency sweeps across it and the spectrum
-# broadens into lobes: about :math:`\phi_{\max}/\pi + 1/2` peaks for a maximum phase
-# :math:`\phi_{\max} = \gamma P_0 L` (Agrawal, Sec. 4.1.2, Fig. 4.2).
+# Results: the Kerr effect alone
+# ------------------------------
+#
+# Without dispersion the nonlinear step is exact too. The phase follows the pulse, so
+# the spectrum broadens into lobes: about :math:`\phi_{\max}/\pi + 1/2` peaks for a
+# maximum phase :math:`\phi_{\max} = \gamma P_0 L` (Agrawal, Sec. 4.1.2, Fig. 4.2).
 length = 10.0
 f = np.fft.fftshift(np.fft.fftfreq(N, 1 / FS))
 fig, ax = plt.subplots()
@@ -163,16 +227,13 @@ print(
 )
 
 # %%
-# Both together: solitons
-# -----------------------
-# When the chirps of the anomalous dispersion and of the Kerr effect cancel, the pulse
-# keeps its shape: the fundamental soliton :math:`\sqrt{P_0}\,\mathrm{sech}(t/T_0)` with
-# :math:`P_0 = |\beta_2|/(\gamma T_0^2)` (Agrawal, Sec. 5.2). With four times that
-# power, the second-order soliton breathes: it narrows, splits, and recovers its
-# initial shape after the soliton period :math:`z_0 = \frac{\pi}{2} L_D`. Neither is a
-# small perturbation of the other: the simulation has to balance both terms, and it
-# does with steps of 10 m (the titles give the error on the power after one period;
-# the field also gains a constant phase, :math:`z/(2L_D)` for the fundamental soliton).
+# Results: solitons
+# -----------------
+#
+# Neither term is a small perturbation of the other: the simulation has to balance
+# both, and it does with steps of 10 m. The titles give the error on the power after
+# one period (the field also gains a constant phase, :math:`z/(2L_D)` for the
+# fundamental soliton).
 p1 = abs(BETA2) / (GAMMA * T0**2)
 z0 = np.pi / 2 * L_D
 fig, axes = plt.subplots(1, 2, figsize=(9, 3.8), sharey=True)
@@ -195,12 +256,12 @@ axes[0].set(ylabel="power / $P_0$")
 fig.tight_layout()
 
 # %%
-# The step: a second-order method
-# -------------------------------
-# The symmetric split step commits an error of order :math:`h^3` per step, hence
-# :math:`h^2` over a fixed length (Agrawal, Sec. 2.4.1). Measured on the second-order
-# soliton over one period against a reference at 1 m steps, the error falls by a
-# factor 100 per decade of step.
+# Results: the order of the method
+# --------------------------------
+#
+# Measured on the second-order soliton over one period against a reference at 1 m
+# steps, the error of the field falls as :math:`h^2`, the NMSE as :math:`h^4`: a factor
+# 100 on the field per decade of step.
 reference = propagate(np.sqrt(4 * p1) / np.cosh(t / T0) + 0j, FS, BETA2, GAMMA, z0, step_km=0.001)
 steps = np.array([0.5, 0.2, 0.1, 0.05, 0.02, 0.01])
 nmse = []
@@ -229,29 +290,27 @@ slope = np.polyfit(np.log(steps), np.log(nmse), 1)[0]
 print(f"the NMSE grows as h^{slope:.2f}: the field error is of order h^{slope / 2:.2f}")
 
 # %%
-# With attenuation: where the nonlinear phase is taken
-# ----------------------------------------------------
-# In a lossy fibre the power falls within the step. The default step applies the phase
-# of the power at the middle of the step; Optilux applies the phase of the power at the
-# start over the effective length :math:`(1 - e^{-\alpha h})/\alpha` of the step. Both
-# are second order and close to each other: on a 32 GBd 16-QAM signal at 5 dBm over
-# 80 km of standard fibre (0.2 dB/km, 2048 symbols at 4 samples per symbol), a 1 km step
-# leaves an NMSE below :math:`10^{-9}` with either, and the two curves are the same at
-# coarse steps.
+# OptiCommPy, and the computation time
+# ------------------------------------
+#
+# Back to the scenario: the 16-QAM channel over 80 km of lossy fibre, at steps from
+# 10 km to 200 m, against a reference at 10 m. In a lossy fibre the power falls within
+# the step, and where the nonlinear phase is taken matters at coarse steps only: the
+# default and the effective-length step both leave an NMSE below :math:`10^{-9}` at
+# 1 km.
 #
 # The squares are OptiCommPy's ``ssfm`` on the same signal and steps, from its recorded
-# fields: the same scheme (half linear step, the phase of the power at the middle of the
-# step, half linear step), the same fields to :math:`10^{-13}` of the peak, so the same
-# NMSE. The recording also holds the time of one propagation with each tool on the same
-# machine, printed below the figure: the library takes about 40 % of OptiCommPy's time at
-# every step, both in double precision on one thread (an FFT per half step for each).
-x, fs_link = tutorial_16qam_signal()
-link = dict(
-    beta2=fiber(BETA2, GAMMA, 80.0).beta2_s2_km, gamma=GAMMA, length_km=80.0, alpha_db_km=0.2
-)
+# fields: the same scheme gives the same fields to :math:`10^{-13}` of the peak, hence
+# the same NMSE. The table below the figure gives the time of one propagation with each
+# tool on the recording machine, both in double precision on one thread, each with an
+# FFT per half step: the library takes about 40 % of OptiCommPy's time at every step.
+# The gap is that of a compiled kernel over NumPy for an algorithm dominated by the FFT,
+# which costs the same in both.
+link = dict(beta2=BETA2, gamma=GAMMA, length_km=80.0, alpha_db_km=0.2)
 reference = propagate(x, fs_link, step_km=0.01, **link)
 steps = np.array([10.0, 5.0, 2.0, 1.0, 0.5, 0.2])
 opticommpy = recorded("ssfm_tutorial_lossy_80km")
+tool = recorded_provenance("ssfm_tutorial_lossy_80km")
 assert np.allclose(opticommpy["input"], x, rtol=0, atol=1e-15)
 assert list(opticommpy["steps_km"]) == list(steps)
 fig, ax = plt.subplots()
@@ -269,7 +328,6 @@ for technique, label in [
     ]
     ax.loglog(steps, err, "o-", markeredgecolor=BACKGROUND, label=label)
     print(f"{label}: NMSE {err[3]:.1e} at 1 km, {err[0]:.1e} at 10 km")
-tool = recorded_provenance("ssfm_tutorial_lossy_80km")
 err_opticommpy = [
     np.sum(np.abs(y - reference) ** 2) / np.sum(np.abs(reference) ** 2)
     for y in np.asarray(opticommpy["fields"])
@@ -302,14 +360,16 @@ for h, t_their, t_our in zip(
 # %%
 # What to remember
 # ----------------
-# - the linear and the nonlinear steps are each exact alone: the error of the method is
-#   the error of splitting them, of order :math:`h^2` on the field;
-# - the step must resolve the shortest of the dispersion and nonlinear lengths: the
+#
+# - The linear and the nonlinear steps are each exact alone: the error of the method is
+#   the error of splitting them, of order :math:`h^2` on the field.
+# - The step must resolve the shortest of the dispersion and nonlinear lengths: the
 #   second-order soliton, which has both at 5 km, needs steps of 50 m for an NMSE of
-#   :math:`10^{-6}`; a 32 GBd signal at 5 dBm in standard fibre needs 1 km;
-# - the time window must hold the broadened pulse and the sampling rate the broadened
+#   :math:`10^{-6}`; a 32 GBd signal at 5 dBm in standard fibre needs 1 km.
+# - The time window must hold the broadened pulse and the sampling rate the broadened
 #   spectrum: :class:`comnum.Ssfm` checks both on a modulated signal
-#   (``check_sampling``), and the link examples rely on it;
-# - the next examples use the same solver on links: the launch-power sweep and the
+#   (``check_sampling``), and the link examples rely on it.
+# - The same scheme in OptiCommPy gives the same fields; the difference is the time.
+#   The next examples use the solver on links: the launch-power sweep and the
 #   back-propagation, the GN model of WDM interference, and the cost of each
 #   split-step technique.

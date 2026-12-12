@@ -1,46 +1,43 @@
 r"""
-Distributed Raman amplification, from the equations to the metrics
-==================================================================
+Raman amplification: one pump, then eight
+=========================================
 
 A Raman pump turns the transmission fibre into an amplifier: pump photons, about 13 THz
-above the signals, give their energy to the signals along the whole span. This page
-builds the simulation of such an amplifier in two parts.
+above the signals, give their energy to the signals along the span. This page builds
+the simulation of such an amplifier twice, each time in the same order: the scenario,
+the model, how the library solves it, the results against the literature, and the
+same links solved by GNPy with the computation time of both tools.
 
-**Part 1, one pump and one signal.** The coupled power equations and their assumptions,
-the closed form of the undepleted pump, two algorithms for the counter-propagating case,
-and the metrics (net gain, on-off gain, noise figures). Checked against Bromage (2004)
-[1]_ and Islam (2002) [2]_.
+**Part 1, one pump and one signal.** The 100 km span of Bromage (2004) [1]_: the two
+coupled power equations, the closed form of the undepleted pump, the metrics (net gain,
+on-off gain, noise figures), and the depleted module of Islam (2002) [2]_.
 
-**Part 2, eight pumps and one hundred channels.** The design of Kidorf et al. (1999)
-[3]_ over 100 nm: pumps that feed each other, channels that feed each other, and the
-design of the pump powers from the gain identity of Hu et al. (2004) [4]_ and Perlin and
-Winful (2002) [5]_.
+**Part 2, eight pumps and one hundred channels.** The 100 nm design of Kidorf et al.
+(1999) [3]_: pumps that feed each other, channels that feed each other, and the pump
+powers designed from the gain identity of Hu et al. (2004) [4]_ and Perlin and Winful
+(2002) [5]_.
 
 Every number comes from :func:`comnum.raman_profile` and :func:`comnum.raman_design`.
-The only hand-written solver is a twenty-line relaxation, there to show the algorithm,
-and compared with the library.
+GNPy 3.0.1 [7]_, the planning tool of the Telecom Infra Project, integrates the same
+power equations by Euler steps: its outputs on the links of this page were recorded
+once, with its computation time and that of comnum on the same machine
+(``tests/oracle/test_gnpy_oracle.py``; the gallery reads the files and never runs
+GNPy), and are drawn as grey squares.
 
-**Against GNPy.** The same links were solved with GNPy 3.0.1 [7]_, the open-source
-planning tool of the Telecom Infra Project, which integrates the same power equations
-by Euler steps. Its outputs are recorded once, with its computation time and that of
-comnum on the same machine (``tests/oracle/test_gnpy_oracle.py``; the gallery reads the
-files and never runs GNPy), and drawn on the figures as grey squares.
-
-**Checks against the literature.**
+**Checks against the literature and against GNPy.**
 
 - Bromage's two examples of the closed form: 9.97 and 9.93 dB of net gain for 10 dB.
-- Islam's depleted amplifier (Fig. 3): output within 6 % of the figure up to 1.15 W of
-  pump, where the closed form is off by three orders of magnitude.
 - Bromage's noise figures (Fig. 8): 20.2 and 17.5 dB at 10 and 20 dB of on-off gain,
   20.1 and 17.5 dB read.
+- Islam's depleted module (Fig. 3): output within 6 % of the figure up to 1.15 W of
+  pump, where the closed form is off by three orders of magnitude.
 - Kidorf's eight pumps: far-end pump powers within 1.1 dB of Fig. 5, net gain ripple
   1.5 dB (1.1 dB in the paper) for the optimised design and 12.6 dB (10.5 dB) for the
   even one, OSNR from 34.9 to 39.9 dB (34.6 to 39.1 dB).
-- GNPy on the same links: profiles within 0.014 dB (one pump, 100 km), gains within
-  0.05 dB and spontaneous noise within 0.04 dB (eight pumps, 100 channels), the
-  difference being its first-order integration; on the depleted module of Islam its
-  iteration stops converging above 350 mW of pump. comnum solves each link 16 to 200
-  times faster (the table at the end).
+- GNPy: profiles within 0.014 dB (one pump, 100 km), gains within 0.05 dB and
+  spontaneous noise within 0.04 dB (eight pumps, 100 channels), the difference being
+  its first-order integration; on the depleted module its iteration stops converging
+  above 350 mW of pump. comnum solves each link 16 to 200 times faster.
 
 .. [1] J. Bromage, "Raman amplification for fiber communications systems," *J. Lightw.
    Technol.* 22(1), 79–93, 2004.
@@ -85,13 +82,13 @@ GNPY_STYLE = dict(ls="none", marker="s", ms=4, color=GREY, markeredgecolor=BACKG
 # Part 1: one pump, one signal
 # ----------------------------
 #
-# The system
-# ~~~~~~~~~~
+# The scenario
+# ~~~~~~~~~~~~
 #
-# The span of Bromage's Figs. 7–8: 100 km of standard fibre, one channel at 1550 nm, one
-# counter-propagating pump at 1450 nm (13.3 THz above the signal, the peak of the Raman
-# gain of silica), then a discrete amplifier that brings the channel back to its launch
-# power.
+# The span of Bromage's Figs. 7–8: 100 km of standard fibre (0.2 dB/km), one channel at
+# 1550 nm, one counter-propagating pump of 500 mW at 1450 nm (13.3 THz above the signal,
+# the peak of the Raman gain of silica, attenuated 0.22 dB/km), then a discrete
+# amplifier of 5 dB noise figure that brings the channel back to its launch power.
 span = comnum.FiberParams(span_km=100, alpha_db_km=0.2, fc_hz=nm2hz(1550), nf_db=5)
 pump = {"wavelength_nm": 1450, "power_mw": 500, "direction": "counter", "alpha_db_km": 0.22}
 ax = comnum.plot.link(span, {"pumps": [pump]}, channels=[0.0], power_dbm=0.0)
@@ -140,10 +137,38 @@ ax = comnum.plot.link(span, {"pumps": [pump]}, channels=[0.0], power_dbm=0.0)
 # 100 km span at 0.25 dB/km. The on-off gain in dB is linear in the pump power,
 # :math:`4.343\, C_R L_{\mathrm{eff}} P_p`, and does not depend on the pump direction.
 #
-# Bromage gives two examples of eq. (3): 10 km of super-large-area fibre needs 1.24 W for
-# 10 dB of net gain, 5 km of dispersion-compensating fibre needs 250 mW. A flat gain table
-# at the efficiency of the paper replaces the measured spectrum, so that the two numbers
-# are directly comparable.
+# **The noise.** The pump also scatters spontaneously into the signal band; amplified by
+# the rest of the span, that noise has the power spectral density per polarisation
+# :math:`P_A^+(L)` of [1]_, eq. (6), proportional to the temperature-dependent phonon
+# factor :math:`1 + 1/(e^{h\Delta f/kT} - 1)`.
+#
+# In the library
+# ~~~~~~~~~~~~~~
+#
+# :func:`comnum.raman_profile` takes the fibre (:class:`comnum.FiberParams`), the
+# channel frequencies relative to its reference, their launch powers and a ``raman``
+# mapping: the ``pumps`` (wavelength, power, direction, loss), optionally the ``gain``
+# spectrum (the measured spectrum of standard fibre by default, scaled by
+# :math:`f_p / f_{\mathrm{ref}}` to the pump), the effective area, the temperature, the
+# step. It returns the profiles of every wave along :math:`z`, the net and on-off gains,
+# the noise density and the noise figures of each channel.
+#
+# Inside, the equations are integrated on the logarithms :math:`y = \ln P`, which keeps
+# the powers positive, by fourth-order Runge–Kutta steps of 100 m by default. A
+# co-propagating pump is an initial-value problem: one forward pass. A
+# counter-propagating pump is known at :math:`z = L` and the signal at :math:`z = 0`, a
+# two-point boundary-value problem solved by *relaxation* ([5]_): the signals are
+# integrated forward with the pump profile of the previous sweep, the pumps backward
+# with the new signal profiles, and the sweeps repeat until nothing changes. Without
+# depletion a few sweeps suffice; with strong depletion the corrections are damped and the
+# pump power is raised in steps from a solved profile. The noise of eq. (6) is then
+# integrated along the solved profiles.
+#
+# A first check of the closed form: Bromage's two examples of eq. (3), 10 km of
+# super-large-area fibre pumped with 1.24 W and 5 km of dispersion-compensating fibre
+# pumped with 250 mW, both for 10 dB of net gain. A flat gain at the efficiency of the
+# paper replaces the measured spectrum, so that the numbers are directly comparable, and
+# the signal is launched at −40 dBm, well below depletion.
 
 
 def flat_gain(c_r_w_km, pump_nm, aeff_um2=80.0):
@@ -153,14 +178,6 @@ def flat_gain(c_r_w_km, pump_nm, aeff_um2=80.0):
     return {"offsets_thz": [0.0, 40.0], "gain_m_w": [g, g], "reference_thz": nm2hz(pump_nm) / 1e12}
 
 
-def bromage_eq_3(c_r, length_km, alpha_s_db, alpha_p_db, pump_w):
-    """Bromage's eq. (3): the small-signal net gain (dB) of ``length_km`` km pumped with
-    ``pump_w`` W."""
-    a_s, a_p = alpha_s_db / NP2DB, alpha_p_db / NP2DB
-    l_eff = (1 - np.exp(-a_p * length_km)) / a_p
-    return NP2DB * (-a_s * length_km + c_r * l_eff * pump_w)
-
-
 # name, C_R (1/(W·km)), length (km), loss at the signal and at the pump (dB/km), pump (W)
 examples = [("SLA, 10 km", 0.29, 10.0, 0.19, 0.25, 1.24), ("DCF, 5 km", 3.2, 5.0, 0.4, 0.7, 0.25)]
 for name, c_r, length, a_s, a_p, power in examples:
@@ -168,94 +185,34 @@ for name, c_r, length, a_s, a_p, power in examples:
     pumps = [
         {"wavelength_nm": 1450, "power_mw": 1e3 * power, "direction": "counter", "alpha_db_km": a_p}
     ]
-    raman = {"pumps": pumps, "gain": flat_gain(c_r, 1450), "isrs": False}
-    p = comnum.raman_profile(fiber, [0.0], -40.0, raman)
-    closed = bromage_eq_3(c_r, length, a_s, a_p, power)
+    p = comnum.raman_profile(fiber, [0.0], -40.0, {"pumps": pumps, "gain": flat_gain(c_r, 1450)})
+    l_eff = (1 - np.exp(-a_p / NP2DB * length)) / (a_p / NP2DB)
+    closed = -a_s * length + NP2DB * c_r * l_eff * power
     print(f"{name}: net gain {p['net_gain_db'][0]:.2f} dB, eq. (3) {closed:.2f} dB")
 
 # %%
-# Two algorithms
-# ~~~~~~~~~~~~~~
+# Results: the profiles
+# ~~~~~~~~~~~~~~~~~~~~~
 #
-# **Co-propagating pump.** Pump and signal are both known at :math:`z = 0`: an
-# initial-value problem, solved by one pass of any integrator (the library uses the
-# fourth-order Runge–Kutta on :math:`\ln P`, which keeps the powers positive).
-#
-# **Counter-propagating pump.** The pump is known at :math:`z = L`, the signal at
-# :math:`z = 0`: a two-point boundary-value problem. *Shooting* guesses the pump power at
-# :math:`z = 0`, integrates forward and corrects the guess until the pump at :math:`z = L`
-# matches its launch power. *Relaxation*, the method of [5]_ and of
-# :func:`comnum.raman_profile`, integrates the signal forward with the pump profile of
-# the previous sweep, then the pump backward with the new signal profile, and repeats
-# until nothing changes. Without depletion two sweeps suffice; with strong depletion the
-# library damps the corrections and raises the pump power in steps from a solved profile.
-#
-# On the logarithms :math:`y = \ln P` the rates are :math:`dy_s/dz = -\alpha_s + C_R P_p`
-# and :math:`dy_p/dz = \alpha_p + (f_p/f_s)\, C_R P_s` (the counter-pump grows along
-# :math:`+z`, towards its launch point). Neither depends on its own wave, so each sweep is
-# an integral of a known function, evaluated by Simpson's rule.
-
-
-def relaxation(fiber, pump, c_r, p_s_w, p_p_w, n=1000, tolerance=1e-10, max_sweeps=50):
-    """One signal (``p_s_w`` W at z = 0) and one counter-pump (``p_p_w`` W at z = L) by
-    relaxation on ``n`` + 1 points. Returns z (km), the two powers (W) and the change of
-    ln P_p at every sweep."""
-    z = np.linspace(0, fiber.span_km, n + 1)
-    h = z[1] - z[0]
-    a_s, a_p = fiber.alpha_db_km / NP2DB, pump["alpha_db_km"] / NP2DB
-    ratio = nm2hz(pump["wavelength_nm"]) / fiber.fc_hz
-    y_p = np.log(p_p_w) - a_p * (fiber.span_km - z)  # first guess: the undepleted pump
-
-    def sweep(y0, rate, other, forward):
-        """ln P from one end to the other, y' = rate(other) by Simpson's rule."""
-        y = np.empty_like(z)
-        y[0 if forward else n] = np.log(y0)
-        step = h if forward else -h
-        for i in range(n) if forward else range(n, 0, -1):
-            j = i + 1 if forward else i - 1
-            mid = 0.5 * (other[i] + other[j])
-            y[j] = y[i] + step * (rate(other[i]) + 4 * rate(mid) + rate(other[j])) / 6
-        return y
-
-    changes = []
-    for _ in range(max_sweeps):
-        y_s = sweep(p_s_w, lambda p_p: -a_s + c_r * p_p, np.exp(y_p), forward=True)
-        new = sweep(p_p_w, lambda p_s: a_p + ratio * c_r * p_s, np.exp(y_s), forward=False)
-        changes.append(np.abs(new - y_p).max())
-        y_p = new
-        if changes[-1] < tolerance:
-            break
-    return z, np.exp(y_s), np.exp(y_p), changes
-
-
-# %%
-# The relaxation against the library, with a weak signal (−10 dBm) and a strong one
-# (+13 dBm, where the pump is depleted by about 1 dB). :math:`C_R` is the measured
-# spectrum of standard fibre at 13.3 THz, scaled by :math:`f_p / f_{\mathrm{ref}}` from
-# the 1454 nm pump of the measurement to 1450 nm, as the library does. The squares are
-# GNPy's profiles on the same link, with the same :math:`C_R` and Euler steps of 10 m
-# (every fifth kilometre drawn): within 0.014 dB of the library, the error of a
-# first-order integration (0.14 dB with 100 m steps).
-gain = comnum.raman_gain([nm2hz(1450) - nm2hz(1550)])
-c_r = gain["efficiency_w_km"][0] * nm2hz(1450) / gain["reference_hz"]
+# The signal and the pump along the span, for a weak signal (−10 dBm) and a strong one
+# (+13 dBm, where the pump is depleted by about 1 dB at the far end). The signal falls
+# with the fibre loss over the first 60 km, then rises where the pump is strong: the
+# gain acts at the end of the span, which is what makes the noise figure of a
+# counter-pumped span worse than that of a co-pumped one. The squares are GNPy on the
+# same link, with the same :math:`C_R` and Euler steps of 10 m (every fifth kilometre
+# drawn): within 0.014 dB of the library, the error of a first-order integration
+# (0.14 dB with 100 m steps).
 gnpy_bromage = recorded("raman_tutorial_bromage")
 assert gnpy_bromage["inputs"]["pump"] == pump
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharex=True)
-for ax, launch_dbm, rec in zip(axes, [-10.0, 13.0], gnpy_bromage["cases"], strict=True):
-    z, p_s, p_p, changes = relaxation(span, pump, c_r, comnum.dbm2w(launch_dbm), 0.5)
-    lib = comnum.raman_profile(span, [0.0], launch_dbm, {"pumps": [pump], "isrs": False})
-    gap = abs(comnum.w2dbm(p_s[-1]) - lib["power_dbm"][0][-1])
-    assert rec["launch_dbm"] == launch_dbm
+for ax, rec in zip(axes, gnpy_bromage["cases"], strict=True):
+    launch_dbm = rec["launch_dbm"]
+    lib = comnum.raman_profile(span, [0.0], launch_dbm, {"pumps": [pump]})
     at = np.searchsorted(lib["z_km"], rec["z_km"])
-    gnpy_gap = np.abs(np.asarray(rec["power_dbm"]) - np.asarray(lib["power_dbm"])[:, at]).max()
-    print(
-        f"signal {launch_dbm:+.0f} dBm: {len(changes)} sweeps, {gap:.1e} dB from the library; "
-        f"GNPy within {gnpy_gap:.3f} dB"
-    )
-    ax.plot(z, comnum.w2dbm(p_s), color=BLUE, label="signal, relaxation")
-    ax.plot(z, comnum.w2dbm(p_p), color=RUST, label="pump, relaxation")
-    ax.plot(lib["z_km"], lib["power_dbm"][0], "--", color=INK, lw=1, label="comnum.raman_profile")
-    ax.plot(lib["z_km"], lib["power_dbm"][1], "--", color=INK, lw=1)
+    gap = np.abs(np.asarray(rec["power_dbm"]) - np.asarray(lib["power_dbm"])[:, at]).max()
+    print(f"signal {launch_dbm:+.0f} dBm: {lib['iterations']} sweeps; GNPy within {gap:.3f} dB")
+    ax.plot(lib["z_km"], lib["power_dbm"][0], color=BLUE, label="signal, comnum.raman_profile")
+    ax.plot(lib["z_km"], lib["power_dbm"][1], color=RUST, label="pump")
     for k, wave in enumerate(np.asarray(rec["power_dbm"])):
         ax.plot(rec["z_km"][::5], wave[::5], **GNPY_STYLE, label=GNPY_LABEL if k == 0 else None)
     ax.set(
@@ -269,63 +226,8 @@ fig.suptitle("One counter-pump of 500 mW at 1450 nm, 100 km")
 fig.tight_layout()
 
 # %%
-# When the closed form fails: depletion
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-#
-# Islam's Fig. 3 [2]_: a 20 mW signal at 1529.5 nm in 5.64 km of dispersion-compensating
-# fibre (:math:`C_R = 3.1` 1/(W·km), 0.472 dB/km at the signal, 0.63 at the pump), pumped
-# at 1433 nm. The output grows exponentially with the pump at first, then linearly: the
-# remaining pump photons are all converted. The closed form, which counts the pump
-# photons as if none were taken, is off by orders of magnitude from 300 mW on.
-#
-# This module is also where GNPy's solver stops: its fixed-point iteration (the signal
-# and pump sweeps repeated without damping, at most 1000 times) agrees with the library
-# within 1 % up to 350 mW of pump, then fails to converge and returns an output below
-# the input, and no number at all from 800 mW on. The library damps its corrections and
-# raises the pump power in steps from a solved profile, which is what the depleted case
-# needs.
-dcf = comnum.FiberParams(span_km=5.64, alpha_db_km=0.472, fc_hz=nm2hz(1529.5))
-gnpy_islam = recorded("raman_tutorial_islam_dcf")
-pumps_w = np.asarray(gnpy_islam["pump_w"])
-assert gnpy_islam["inputs"]["gain"] == flat_gain(3.109, 1433)
-out_mw, closed_mw = [], []
-for w in pumps_w:
-    pumps = [
-        {"wavelength_nm": 1433, "power_mw": 1e3 * w, "direction": "counter", "alpha_db_km": 0.63}
-    ]
-    raman = {"pumps": pumps, "gain": flat_gain(3.109, 1433), "isrs": False}
-    p = comnum.raman_profile(dcf, [0.0], comnum.w2dbm(20e-3), raman)
-    out_mw.append(20 * comnum.db2lin(p["net_gain_db"][0]))
-    closed_mw.append(20 * comnum.db2lin(bromage_eq_3(3.109, 5.64, 0.472, 0.63, w)))
-FIG3 = [(0.1, 30), (0.2, 65), (0.45, 200), (0.6, 310), (0.8, 470), (1.0, 630), (1.15, 730)]
-fig, ax = plt.subplots()
-ax.semilogy(pumps_w, closed_mw, ":", color=GREY, label="undepleted pump, eq. (3)")
-ax.semilogy(pumps_w, out_mw, color=BLUE, label="coupled equations, comnum.raman_profile")
-ax.semilogy(
-    *zip(*FIG3, strict=True),
-    "o",
-    color=INK,
-    markeredgecolor=BACKGROUND,
-    label="Islam 2002, Fig. 3(a), read",
-)
-ax.semilogy(pumps_w, gnpy_islam["output_mw"], **GNPY_STYLE, label=GNPY_LABEL)
-ax.axvline(0.35, color=GREY, lw=0.8, ls=":")
-ax.text(0.80, 11.5, "GNPy's iteration\nno longer converges", color=MUTED, fontsize="small")
-ax.axhline(20, color=GREY, lw=0.8)
-ax.text(0.06, 21, "input, 20 mW", color=MUTED, fontsize="small")
-ax.set(
-    xlabel="launched pump power (W)",
-    ylabel="signal output power (mW)",
-    xlim=(0, 1.2),
-    ylim=(10, 1e5),
-)
-ax.set_title("Depleted single-pump amplifier, 5.64 km of DCF")
-ax.legend(loc="upper left")
-fig.tight_layout()
-
-# %%
-# The metrics
-# ~~~~~~~~~~~
+# Results: the metrics
+# ~~~~~~~~~~~~~~~~~~~~
 #
 # Three gains describe the same span.
 #
@@ -339,9 +241,7 @@ fig.tight_layout()
 #   ``on_off_gain_g665_db`` is this one (over a WDM comb the pumps-off output keeps the
 #   tilt of inter-channel Raman scattering, and the two differ by it).
 #
-# The noise is the spontaneous Raman scattering of the pump, amplified by the rest of the
-# span, with power spectral density per polarisation :math:`P_A^+(L)` ([1]_, eq. (6)).
-# Three noise figures follow.
+# Three noise figures follow from the noise density :math:`P_A^+(L)`.
 #
 # - **Noise figure of the span** ([1]_, eq. (9)), signal–spontaneous beating and shot
 #   noise: :math:`\mathrm{NF}_{\mathrm{span}} = 2 P_A^+(L) / (h f_s G_{\mathrm{net}}) +
@@ -362,7 +262,7 @@ fig.tight_layout()
 pump_mw = np.linspace(0, 640, 33)
 metrics = {k: [] for k in ("on_off", "net", "nf_span", "nf_eff", "nf_total")}
 for mw in pump_mw:
-    raman = {"pumps": [{**pump, "power_mw": mw}], "temperature_k": 298, "isrs": False}
+    raman = {"pumps": [{**pump, "power_mw": mw}], "temperature_k": 298}
     p = comnum.raman_profile(span, [0.0], -6.0, raman)
     metrics["on_off"].append(p["on_off_gain_db"][0])
     metrics["net"].append(p["net_gain_db"][0])
@@ -397,11 +297,68 @@ axes[1].legend(loc="center left", fontsize="small")
 fig.tight_layout()
 
 # %%
+# Results: a depleted module
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~
+#
+# The closed form holds for a weak signal. Islam's Fig. 3 [2]_ is the other limit: a
+# 20 mW signal at 1529.5 nm in a discrete module of 5.64 km of dispersion-compensating
+# fibre (:math:`C_R = 3.1` 1/(W·km), 0.472 dB/km at the signal, 0.63 at the pump),
+# counter-pumped at 1433 nm. The output grows exponentially with the pump at first, then
+# linearly: the remaining pump photons are all converted. The closed form, which counts
+# the pump photons as if none were taken, is off by orders of magnitude from 300 mW on.
+#
+# This module is also where GNPy's solver stops: its fixed-point iteration (the signal
+# and pump sweeps repeated without damping, at most 1000 times) agrees with the library
+# within 1 % up to 350 mW of pump, then fails to converge and returns an output below
+# the input, and no number at all from 800 mW on. The damping and the ramp of the pump
+# power are what the depleted case needs.
+dcf = comnum.FiberParams(span_km=5.64, alpha_db_km=0.472, fc_hz=nm2hz(1529.5))
+gnpy_islam = recorded("raman_tutorial_islam_dcf")
+pumps_w = np.asarray(gnpy_islam["pump_w"])
+assert gnpy_islam["inputs"]["gain"] == flat_gain(3.109, 1433)
+out_mw, closed_mw = [], []
+for w in pumps_w:
+    pumps = [
+        {"wavelength_nm": 1433, "power_mw": 1e3 * w, "direction": "counter", "alpha_db_km": 0.63}
+    ]
+    p = comnum.raman_profile(
+        dcf, [0.0], comnum.w2dbm(20e-3), {"pumps": pumps, "gain": flat_gain(3.109, 1433)}
+    )
+    out_mw.append(20 * comnum.db2lin(p["net_gain_db"][0]))
+    l_eff = (1 - np.exp(-0.63 / NP2DB * 5.64)) / (0.63 / NP2DB)
+    closed_mw.append(20 * comnum.db2lin(-0.472 * 5.64 + NP2DB * 3.109 * l_eff * w))
+FIG3 = [(0.1, 30), (0.2, 65), (0.45, 200), (0.6, 310), (0.8, 470), (1.0, 630), (1.15, 730)]
+fig, ax = plt.subplots()
+ax.semilogy(pumps_w, closed_mw, ":", color=GREY, label="undepleted pump, eq. (3)")
+ax.semilogy(pumps_w, out_mw, color=BLUE, label="coupled equations, comnum.raman_profile")
+ax.semilogy(
+    *zip(*FIG3, strict=True),
+    "o",
+    color=INK,
+    markeredgecolor=BACKGROUND,
+    label="Islam 2002, Fig. 3(a), read",
+)
+ax.semilogy(pumps_w, gnpy_islam["output_mw"], **GNPY_STYLE, label=GNPY_LABEL)
+ax.axvline(0.35, color=GREY, lw=0.8, ls=":")
+ax.text(0.80, 11.5, "GNPy's iteration\nno longer converges", color=MUTED, fontsize="small")
+ax.axhline(20, color=GREY, lw=0.8)
+ax.text(0.06, 21, "input, 20 mW", color=MUTED, fontsize="small")
+ax.set(
+    xlabel="launched pump power (W)",
+    ylabel="signal output power (mW)",
+    xlim=(0, 1.2),
+    ylim=(10, 1e5),
+)
+ax.set_title("Depleted single-pump module, 5.64 km of DCF")
+ax.legend(loc="upper left")
+fig.tight_layout()
+
+# %%
 # Part 2: eight pumps, one hundred channels
 # -----------------------------------------
 #
-# The system
-# ~~~~~~~~~~
+# The scenario
+# ~~~~~~~~~~~~
 #
 # Kidorf et al. [3]_ amplify 100 channels from 1520 to 1619 nm (the C and L bands) over
 # 45 km of pure-silica-core fibre with eight counter-propagating pumps from 1416 to
@@ -409,18 +366,17 @@ fig.tight_layout()
 # The pump powers of the optimised design are read on the paper's Fig. 3
 # (``KIDORF_LAUNCH_DBM``); the paper gives no loss spectrum, so each pump loses the
 # minimum of the fibre scaled as Rayleigh scattering, :math:`\lambda^{-4}`
-# (``kidorf_pumps``). These data are shared with the oracle test that records GNPy on
-# the same design, in the gallery utilities.
+# (``kidorf_pumps``). These data live in the gallery utilities, shared with the oracle
+# test that records GNPy on the same design.
 SIGNALS_NM = KIDORF_SIGNALS_NM
 kidorf = kidorf_fiber()
 rel = nm2hz(SIGNALS_NM) - kidorf.fc_hz
 optimised_pumps = kidorf_pumps(KIDORF_LAUNCH_DBM)
-
 ax = comnum.plot.link(kidorf, {"pumps": optimised_pumps}, channels=rel, power_dbm=-3.0)
 
 # %%
-# The model with many waves
-# ~~~~~~~~~~~~~~~~~~~~~~~~~
+# The model
+# ~~~~~~~~~
 #
 # With :math:`N` waves (channels and pumps) the two equations become :math:`N` equations
 # of the same form ([1]_, Appendix):
@@ -441,6 +397,15 @@ ax = comnum.plot.link(kidorf, {"pumps": optimised_pumps}, channels=rel, power_db
 #   here. The gain of the paper's fibre is read on its Fig. 1 (½ g_R/A_eff for a pump at
 #   1452 nm, every 2 nm from 1462 to 1600 nm) up to 19.1 THz and extended with the shape
 #   of standard fibre, scaled to meet it (``kidorf_gain``); the effective area is 80 µm².
+#
+# In the library
+# ~~~~~~~~~~~~~~
+#
+# The same :func:`comnum.raman_profile` call, with eight entries in ``pumps``, the
+# ``gain`` spectrum of the paper, ``aeff_um2`` and a ``step_km`` of 250 m: the relaxation
+# now sweeps 108 coupled equations, and the solved profiles give the noise of every
+# channel. :func:`comnum.raman_design` builds on it to find the pump powers of a target
+# gain (below).
 raman_kidorf = kidorf_raman(optimised_pumps)
 gain_kidorf, AEFF_UM2 = raman_kidorf["gain"], raman_kidorf["aeff_um2"]
 
@@ -458,8 +423,8 @@ ax.legend()
 fig.tight_layout()
 
 # %%
-# The pumps feed each other
-# ~~~~~~~~~~~~~~~~~~~~~~~~~
+# Results: the pumps feed each other
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #
 # The power of each pump from its coupler at :math:`z = L` to the far end. Alone, a pump
 # would decay by 0.2 to 0.25 dB/km. Here the 1502 nm pump grows over the first ten
@@ -488,8 +453,8 @@ ax.legend(loc="lower right", ncol=2, fontsize="small")
 fig.tight_layout()
 
 # %%
-# The gain over 100 nm
-# ~~~~~~~~~~~~~~~~~~~~
+# Results: the gain over 100 nm
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #
 # Two designs. *Even*: eight pumps of 120 mW from 1432 to 1516 nm; the net gain climbs by
 # 11 dB across the band (10.5 dB in the paper), because the short pumps have given their
@@ -549,8 +514,8 @@ axes[1].legend(fontsize="small")
 fig.tight_layout()
 
 # %%
-# Designing the pump powers
-# ~~~~~~~~~~~~~~~~~~~~~~~~~
+# Results: designing the pump powers
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #
 # Dividing the equation of wave :math:`k` by :math:`P_k` and integrating over the span
 # gives ([4]_, eq. (2))
@@ -601,8 +566,8 @@ print(
 )
 
 # %%
-# The same equations in GNPy, and the cost
-# ----------------------------------------
+# GNPy, and the computation time
+# ------------------------------
 #
 # GNPy solves the power equations of this page with the same coupling matrix (its own
 # gain table replaced by the one of each example) and the same boundary conditions, by
@@ -614,9 +579,12 @@ print(
 #   :math:`3 \cdot 10^{-4}` dB on the Kidorf design.
 # - **The iteration.** Undamped, it fails on a strongly depleted pump (the Islam module
 #   above 350 mW); the library damps and ramps the pump power.
-# - **The time.** On the recording machine, for one solution of each link, GNPy at the
-#   step that gives the agreements above and the library at its default or the step
-#   of this page. The recordings hold the medians of three runs (one for the module).
+# - **The time.** On the recording machine, for one solution of each link: GNPy at the
+#   step that gives the agreements above, the library at its default or the step of this
+#   page. The recordings hold the medians of three runs (one for the module). The
+#   ratios are those of a fourth-order solver in Rust against a first-order one in
+#   NumPy, at the step each needs: at equal steps the gap would be smaller, and the
+#   16× of the 108-wave design is the figure to remember.
 rows = [
     ("Bromage, 1 pump, 100 km, −10 dBm", gnpy_bromage["cases"][0], gnpy_bromage["step_m"]),
     ("Bromage, 1 pump, 100 km, +13 dBm", gnpy_bromage["cases"][1], gnpy_bromage["step_m"]),
@@ -644,3 +612,19 @@ for name, rec, step_m in rows:
         f"{name:40s} {step_m:7.0f} m  {1e3 * rec['seconds_gnpy']:8.1f} ms "
         f"{1e3 * rec['seconds_comnum']:8.2f} ms {ratio:6.0f}×"
     )
+
+# %%
+# What to remember
+# ----------------
+#
+# - The model is a set of coupled power equations, one per wave, with the gain
+#   efficiency :math:`C_R` of the fibre at every pump–signal offset and the photon
+#   energy ratio for the depletion; its assumptions are continuous waves and a
+#   depolarised pump.
+# - A co-pump is one forward pass, a counter-pump a relaxation between forward and
+#   backward sweeps; the closed form of the undepleted pump holds for weak signals only,
+#   and a depleted module needs the damping that GNPy lacks.
+# - The on-off gain is the number a pump is rated by, the effective noise figure the
+#   number to put in a Friis budget; both are those of ITU-T G.665.
+# - With many pumps, launched and acting powers differ: design the launch powers from
+#   the gain identity, as :func:`comnum.raman_design` does.

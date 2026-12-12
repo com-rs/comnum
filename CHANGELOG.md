@@ -8,6 +8,8 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `comnum.plot.link` takes `amplification` (`"edfa"`, `"ideal"`, `"none"`, as
+  `comnum.Ssfm`): a link without amplifier is drawn without one.
 - The reference tools on the figures of two tutorials, from their recorded outputs with
   the computation time of the tool and of comnum on the same machine (the gallery never
   runs the tools; `tests/oracle/__init__.py`: `timed`, `cpu_name`; `_gallery_utils`:
@@ -710,6 +712,13 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The tutorials *Raman amplification: one pump, then eight* (`optical/plot_13`) and
+  *The split-step Fourier method, against exact solutions and OptiCommPy*
+  (`optical/plot_09`) are rewritten in one order: the scenario (with its link diagram),
+  the model and its assumptions, how the library solves it, the results against the
+  literature, then the reference tool on the same figures and the computation time of
+  both. The hand-written relaxation of the Raman page is gone; the single-pump part
+  comes before the eight-pump design.
 - `comnum_dsp::filter::Butterworth` is `comnum_dsp::filter::Iir`, with the constructors
   `Iir::butterworth` (the former `Butterworth::lowpass`, unchanged results) and
   `Iir::bessel`; the Python `butterworth_lowpass` is unchanged.
