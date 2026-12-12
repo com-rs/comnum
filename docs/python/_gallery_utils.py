@@ -16,6 +16,7 @@ sets it before each one); an example run directly gets it with ``comnum.plot.sty
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 from typing import Any
@@ -29,8 +30,23 @@ from comnum import blocks as B
 
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = ROOT / "specs"
-if str(ROOT / "tests") not in sys.path:
-    sys.path.insert(0, str(ROOT / "tests"))
+
+
+def _oracle_module() -> Any:
+    """The module ``tests/oracle`` (``__init__.py``), loaded from its file: the gallery
+    runs each example in its own namespace and does not keep ``tests/`` on the path."""
+    name = "oracle"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(
+        name, ROOT / "tests" / "oracle" / "__init__.py",
+        submodule_search_locations=[str(ROOT / "tests" / "oracle")],
+    )  # fmt: skip
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def recorded(name: str) -> Any:
@@ -39,9 +55,7 @@ def recorded(name: str) -> Any:
     draw the points of OptiCommPy or GNPy from these files, so that the gallery never
     needs the tools. The fixtures carry the version of the tool, the date and, for those
     the examples quote, the time of the tool and of comnum on the recording machine."""
-    from oracle import recorded as _recorded
-
-    return _recorded(name)
+    return _oracle_module().recorded(name)
 
 
 def recorded_provenance(name: str) -> dict[str, str]:
