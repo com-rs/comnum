@@ -277,6 +277,23 @@ fn the_documentation_shows_types_units_and_defaults() {
 }
 
 #[test]
+fn the_models_are_well_formed_and_the_impairments_have_one() {
+    for b in registry() {
+        let dollars = b.model.matches('$').count();
+        let displays = b.model.lines().filter(|l| l.trim() == "$$").count();
+        assert_eq!(dollars % 2, 0, "{}: unbalanced $ in its model", b.name);
+        assert_eq!(displays % 2, 0, "{}: unbalanced $$ in its model", b.name);
+        assert_eq!(b.model.is_empty(), b.model.trim().is_empty(), "{}: a blank model", b.name);
+        assert!(!b.model.contains('"'), "{}: a double quote in its model", b.name);
+        if b.role == Role::Hardware || b.role == Role::WirelessChannel || b.role == Role::OpticalChannel {
+            assert!(!b.model.is_empty(), "{}: a channel or an impairment states its model", b.name);
+        }
+    }
+    let text = registry().into_iter().find(|b| b.name == "phase_noise").unwrap().describe();
+    assert!(text.contains("\\Delta\\nu"), "{text}");
+}
+
+#[test]
 fn links_are_checked_before_they_run() {
     assert!(check_link(&["source", "awgn", "noise_estimate", "demap"]).is_ok());
     assert!(check_link(&["fec_encode", "map", "awgn_ebn0", "demap", "fec_decode"]).is_ok());

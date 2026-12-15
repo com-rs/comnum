@@ -143,6 +143,43 @@ def _keys(schema: dict) -> list[str]:
     return []
 
 
+def _inline_math(text: str) -> str:
+    """The ``$…$`` of a line as ``:math:`…``` roles."""
+    parts = text.split("$")
+    if len(parts) % 2 == 0:
+        raise SystemExit(f"unbalanced $ in a model: {text!r}")
+    return "".join(f":math:`{t.strip()}`" if i % 2 else t for i, t in enumerate(parts))
+
+
+def _model_doc(model: str) -> list[str]:
+    """The model of a block as reStructuredText: its paragraphs, the inline mathematics
+    as ``:math:`` roles, the displayed equations (between ``$$`` lines) as ``.. math::``
+    directives."""
+    out: list[str] = []
+    display: list[str] | None = None
+    for raw in model.strip().splitlines():
+        line = raw.strip()
+        if line == "$$":
+            if display is None:
+                display = []
+            else:
+                if out and out[-1] != "":
+                    out.append("")
+                out += [".. math::", "", *(f"    {eq}" for eq in display), ""]
+                display = None
+        elif display is not None:
+            display.append(line)
+        elif line:
+            out.append(_inline_math(line))
+        elif out and out[-1] != "":
+            out.append("")
+    if display is not None:
+        raise SystemExit(f"unbalanced $$ in a model: {model!r}")
+    while out and out[-1] == "":
+        out.pop()
+    return out
+
+
 def _param_doc(name: str, info: dict) -> list[str]:
     """The Args line of a parameter (Google style)."""
     doc = info["doc"]
@@ -169,6 +206,8 @@ def generate() -> str:
                 raise SystemExit(f"block {kind}: the parameter {p!r} is not a Python name")
         needs, gives = info.get("needs", []), info.get("gives", [])
         doc = [info.get("summary", "").strip() or kind, ""]
+        if model := info.get("model", "").strip():
+            doc += [*_model_doc(model), ""]
         doc.append(
             f"Needs: {', '.join(needs) or 'nothing'}. Gives: {', '.join(gives) or 'nothing'}."
         )

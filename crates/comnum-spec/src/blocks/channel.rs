@@ -27,6 +27,14 @@ pub(super) fn blocks() -> Vec<Extension> {
             AwgnSpec,
             needs[Samples],
             gives[Noise],
+            model r"$$
+                y[n] = x[n] + w[n], \qquad w[n] \sim \mathcal{CN}(0, \sigma^{2}), \qquad
+                \sigma^{2} = \frac{f_{s}}{B}\, \frac{P}{\mathrm{SNR}},
+                $$
+                with $P$ the power of the signal (reference signal: its expected power when the
+                transmitter declared it, else the measured one; unit: $1/n_{\mathrm{sps}}$, the power
+                of unit-energy symbols), $B$ the noise bandwidth (the symbol rate by default) and
+                $f_{s}$ the sampling rate; the same variance on every antenna.",
             |q, _, _| Ok(Box::new(Awgn::new(&q))),
         ),
         builtin!(
@@ -35,31 +43,75 @@ pub(super) fn blocks() -> Vec<Extension> {
             AwgnEbn0,
             needs [Samples, Constellation],
             gives [Noise],
+            model r"$$
+                y[n] = x[n] + w[n], \qquad w[n] \sim \mathcal{CN}(0, \sigma^{2}), \qquad
+                \sigma^{2} = \frac{P\, n_{\mathrm{sps}}}{b\, E_{b}/N_{0}},
+                $$
+                with $P$ the expected power of the signal (summed over the antennas),
+                $n_{\mathrm{sps}}$ the samples per symbol and $b$ the information bits per symbol:
+                $R \log_{2} M$ for a code of rate $R$, the entropy of the source for a shaped
+                constellation.",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
             Hardware, "phase_noise", "Wiener phase noise.", PhaseNoiseSpec, needs [Samples], gives [],
+            model r"$$
+                y[n] = x[n]\, e^{j\phi[n]}, \qquad \phi[n] = \phi[n-1] + \Delta[n], \qquad
+                \Delta[n] \sim \mathcal{N}(0, \sigma^{2}), \qquad \sigma^{2} = \frac{2\pi\, \Delta\nu}{f_{s}},
+                $$
+                a Wiener process of linewidth $\Delta\nu$ (or of the increment standard deviation
+                $\sigma$ given), starting at $\phi[0] = 0$ (origin zero) or at $\phi[0] = \Delta[0]$
+                (origin step); one oscillator for every antenna.",
             |q, _, _| Ok(Box::new(PhaseNoise::new(&q)?)),
         ),
         builtin!(
             Hardware, "cfo", "Carrier frequency offset.", CfoSpec, needs [Samples], gives [],
+            model r"$$
+                y[n] = x[n]\, e^{j\omega (n - n_{c})}, \qquad \omega = \frac{2\pi\, \Delta f}{f_{s}},
+                $$
+                with $n_{c} = 0$, or $n_{c} = N/2$ for a block of $N$ samples whose phase is zero at
+                its middle (centred).",
             |q, _, _| Ok(Box::new(Cfo::new(&q)?)),
         ),
         builtin!(
             Hardware, "clock_offset", "Sampling clock offset: the samples at m (1 + ζ) T (cubic interpolation).", ClockOffsetSpec,
             needs [Samples], gives [],
+            model r"$$
+                y[m] = x\big(m\, (1 + \zeta)\big), \qquad \zeta = \mathrm{ppm} \times 10^{-6},
+                $$
+                the samples of a receiver whose sampling period is $(1 + \zeta)\, T$ (Speth et al.
+                1999), interpolated between the samples of $x$ by the cubic Lagrange kernel, zero
+                beyond the end of the block.",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
             WirelessChannel, per_polarization "fir", "Linear channel with complex taps.", FirSpec, needs [Samples], gives [],
+            model r"$$
+                y[n] = \sum_{k=0}^{K-1} h[k]\, x[n-k],
+                $$
+                causal: the output keeps the delay of the taps and the length of the input; centred:
+                the taps are centred on the samples, the delay $(K-1)/2$ removed (OptiCommPy
+                firFilter).",
             |q, _, _| Ok(Box::new(Fir::new(&q)?)),
         ),
         builtin!(
             Hardware, per_polarization "rx_iq", "Receiver IQ imbalance [Re y; Im y] = T [Re x; Im x].", RxIq, needs [Samples], gives [],
+            model r"$$
+                \begin{bmatrix} \Re\, y[n] \\ \Im\, y[n] \end{bmatrix} =
+                \begin{bmatrix} t_{00} & t_{01} \\ t_{10} & t_{11} \end{bmatrix}
+                \begin{bmatrix} \Re\, x[n] \\ \Im\, x[n] \end{bmatrix},
+                $$
+                a real matrix on the in-phase and quadrature components of every sample (Schenk 2008,
+                ch. 4); the identity is no imbalance.",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
             Hardware, per_polarization "tx_iq", "Transmitter IQ imbalance y = x + β x*.", TxIq, needs [Samples], gives [],
+            model r"$$
+                y[n] = x[n] + \beta\, x^{*}[n],
+                $$
+                the image of the signal with the coefficient $\beta$ of the IQ modulator ($\beta = 0$:
+                no imbalance; Schenk 2008, ch. 4).",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
@@ -68,6 +120,17 @@ pub(super) fn blocks() -> Vec<Extension> {
             AdcSpec,
             needs[Samples],
             gives[],
+            model r"On each of the in-phase and quadrature components, in this order: a Gaussian low-pass
+                filter of 3 dB bandwidth $B$ (the front end), the sampling jitter
+                $x(t_{n}) + \delta_{n}\, x'(t_{n})$ with $\delta_{n} \sim \mathcal{N}(0, \sigma_{j}^{2})$,
+                white noise of variance $\frac{\Delta^{2}}{12}\, (4^{N - \mathrm{ENOB}} - 1)$, then the
+                uniform mid-rise quantiser of $N$ bits and full scale $A$,
+                $$
+                q(x) = \mathrm{clip}\!\left(\Delta \left(\left\lfloor x/\Delta \right\rfloor + \tfrac{1}{2}\right),\;
+                -A + \tfrac{\Delta}{2},\; A - \tfrac{\Delta}{2}\right), \qquad \Delta = \frac{2A}{2^{N}},
+                $$
+                with $A$ the full scale given, or the loading factor times the RMS value of one
+                dimension (the factor that minimises the error of a Gaussian input by default).",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
@@ -76,6 +139,15 @@ pub(super) fn blocks() -> Vec<Extension> {
             DacSpec,
             needs[Samples],
             gives[],
+            model r"On each of the in-phase and quadrature components, the uniform mid-rise quantiser of
+                $N$ bits and full scale $A$,
+                $$
+                q(x) = \mathrm{clip}\!\left(\Delta \left(\left\lfloor x/\Delta \right\rfloor + \tfrac{1}{2}\right),\;
+                -A + \tfrac{\Delta}{2},\; A - \tfrac{\Delta}{2}\right), \qquad \Delta = \frac{2A}{2^{N}},
+                $$
+                then a Gaussian low-pass filter of 3 dB bandwidth $B$ (the output); $A$ is the full
+                scale given, or the loading factor times the RMS value of one dimension. The samples
+                stay at the rate of the signal (no zero-order hold).",
             |q, _, _| Ok(Box::new(q)),
         ),
     ]

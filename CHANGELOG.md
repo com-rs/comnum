@@ -8,6 +8,16 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The blocks of the registry state their model: `BlockInfo::model`, the equation a
+  block applies and its symbols (LaTeX), given with `model` in `builtin!` and
+  `block_info!`, printed by `comnum blocks`, exported as `model` by `comnum.spec_blocks()`
+  and rendered as mathematics in the docstrings of `comnum.blocks` (`tools/gen_blocks.py`).
+  Every hardware impairment, wireless and optical channel has one (`awgn`, `awgn_ebn0`,
+  `phase_noise`, `cfo`, `clock_offset`, `fir`, `rx_iq`, `tx_iq`, `adc`, `dac`,
+  `rayleigh`, `flat_fading`, `tdl`, `cdl`, `fiber`, `ssfm`, `edfa`, `manakov`, `pmd`),
+  as do the receiver stages and waveform blocks with a closed form (`pulse_shape`,
+  `normalize`, `resample`, `matched_filter`, `decimate`, `gardner`, `adaptive_equalizer`,
+  `dfe`, `mlse`, `foe`, `bps`, `viterbi`, `ddpll`, `cdc`, `dbp`, `mimo_tx`).
 - `comnum.plot.link` takes `amplification` (`"edfa"`, `"ideal"`, `"none"`, as
   `comnum.Ssfm`): a link without amplifier is drawn without one.
 - The reference tools on the figures of two tutorials, from their recorded outputs with

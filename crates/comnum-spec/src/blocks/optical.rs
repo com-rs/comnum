@@ -112,6 +112,17 @@ pub(super) fn blocks() -> Vec<Extension> {
             ManakovSpec,
             needs [Samples],
             gives [],
+            model r"$$
+                \frac{\partial A_{x,y}}{\partial z} = -\frac{\alpha}{2}\, A_{x,y}
+                - j\, \frac{\beta_{2}}{2}\, \frac{\partial^{2} A_{x,y}}{\partial t^{2}}
+                + j\, \frac{8}{9}\, \gamma \left(|A_{x}|^{2} + |A_{y}|^{2}\right) A_{x,y},
+                $$
+                the Manakov equation of the two polarisations, solved by the split-step method (the
+                nonlinear phase at the middle of the step by default, Optilux's effective length or
+                OptiCommPy's trapezoidal mean), the steps bounded by the four-wave-mixing phase of
+                Musetti et al. 2018, by the nonlinear phase per step or logarithmic (Bosco et al.
+                2000); after every span an EDFA with ASE on both polarisations, an ideal gain or
+                nothing. Polarisation-mode dispersion is neglected (see pmd).",
             |q, label, ctx| Ok(Box::new(ManakovBlock::new(&q, ctx, label)?)),
         ),
         builtin!(
@@ -120,6 +131,17 @@ pub(super) fn blocks() -> Vec<Extension> {
             PmdBlock,
             needs [Samples],
             gives [],
+            model r"A concatenation of birefringent sections, each a uniform SU(2) rotation $R_{k}$ followed
+                by the differential group delay $\tau_{k}$ between its principal states,
+                $$
+                \begin{bmatrix} A_{x} \\ A_{y} \end{bmatrix} \leftarrow
+                \begin{bmatrix} e^{-j\omega \tau_{k}/2} & 0 \\ 0 & e^{j\omega \tau_{k}/2} \end{bmatrix}
+                R_{k} \begin{bmatrix} A_{x} \\ A_{y} \end{bmatrix}, \qquad
+                \tau_{k} \sim \mathcal{N}\!\left(\bar\tau, (\bar\tau/5)^{2}\right),
+                $$
+                with $\bar\tau$ set so that the mean DGD of the link is mean_dgd_ps (the coarse-step
+                model of Marcuse, Menyuk and Wai 1997; 0: the rotations alone), or a single real
+                rotation by theta_deg; a new realisation every trial.",
             |q, label, _| Ok(Box::new(Pmd { p: q, label })),
         ),
         builtin!(

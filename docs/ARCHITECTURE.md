@@ -1088,8 +1088,10 @@ with a Git tag `vX.Y.Z` (`release.yml`). Papers depend on a tag, never on a bran
 3. Document it with the item template: model in LaTeX, errors, example, references.
 4. Expose it to the specifications with a wrapper in `comnum_spec::blocks`: its
    parameters declared once with `block_params!` (type, default, unit, accepted values,
-   bounds, meaning) and its ports with `block_info!` (the facts of the frame it needs
-   and gives). The parser, `comnum blocks`, the Python classes of `comnum.blocks`
+   bounds, meaning), its ports with `block_info!` (the facts of the frame it needs
+   and gives) and, for a channel, an impairment or a receiver stage, its `model`: the
+   equation it applies and its symbols, LaTeX between `$…$` and `$$…$$` as in the
+   rustdoc. The parser, `comnum blocks`, the Python classes of `comnum.blocks`
    (`tools/gen_blocks.py`) and the JSON Schema of `comnum schema` all come from this
    declaration; debug builds check the ports while the block runs. A block of another
    crate joins the registry with `comnum_spec::blocks::register` (ADR 0006).

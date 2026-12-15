@@ -23,6 +23,13 @@ pub(super) fn blocks() -> Vec<Extension> {
             FiberBlock,
             needs [Samples],
             gives [],
+            model r"$$
+                A(L, \omega) = A(0, \omega)\, \exp\!\left(-\frac{\alpha}{2}\, L + j\, \frac{\beta_{2}}{2}\, \omega^{2} L\right),
+                $$
+                the loss and the chromatic dispersion of a length $L$, exact in the frequency domain
+                on the block (OptiCommPy linearFiberChannel), $\alpha$ the power attenuation and
+                $\beta_{2}$ the group-velocity dispersion of the fibre; compensate_loss multiplies by
+                $e^{\alpha L / 2}$.",
             |q, _, ctx| {
                 let fiber = ctx.fiber(fiber_json(q.fiber.as_ref()))?;
                 let length_km = q.length_km.unwrap_or(fiber.total_km());
@@ -31,14 +38,37 @@ pub(super) fn blocks() -> Vec<Extension> {
         ),
         builtin!(
             OpticalChannel, per_polarization "ssfm", "Split-step Fourier propagation over the link, one polarisation.", SsfmBlock, needs [Samples], gives [],
+            model r"The nonlinear Schrödinger equation of one polarisation,
+                $$
+                \frac{\partial A}{\partial z} = -\frac{\alpha}{2}\, A
+                - j\, \frac{\beta_{2}}{2}\, \frac{\partial^{2} A}{\partial t^{2}} + j\, \gamma\, |A|^{2} A,
+                $$
+                solved span by span by the symmetric split-step Fourier method: a half linear step in
+                the frequency domain, the nonlinear phase $\gamma\, |A|^{2}\, h$ over the step $h$ (the
+                power at the middle of the step; effective_length, $\gamma\, |A|^{2}\, L_{\mathrm{eff}}(h)$
+                with the power at its start, Optilux; trapezoidal, the mean of the powers at both ends,
+                OptiCommPy), a half linear step; after every span an EDFA with ASE, an ideal gain
+                $e^{\alpha L_{\mathrm{span}}}$ or nothing.",
             |q, _, ctx| Ok(Box::new(SplitStep::new(&q, ctx)?)),
         ),
         builtin!(
             OpticalChannel, per_polarization "edfa", "Erbium-doped fibre amplifier with ASE.", EdfaBlock, needs [Samples], gives [],
+            model r"$$
+                y[n] = \sqrt{G}\, x[n] + w[n], \qquad w[n] \sim \mathcal{CN}(0, N_{\mathrm{ASE}}\, f_{s}), \qquad
+                N_{\mathrm{ASE}} = (G - 1)\, n_{\mathrm{sp}}\, h f_{c}, \qquad
+                n_{\mathrm{sp}} = \frac{G\, \mathrm{NF} - 1}{2\, (G - 1)},
+                $$
+                the amplified spontaneous emission of one polarisation over the simulation bandwidth
+                $f_{s}$ (Essiambre et al. 2010, eq. (54)), drawn independently on every polarisation.",
             |q, _, _| Ok(Box::new(EdfaStage(Edfa { gain_db: q.gain_db, nf_db: q.nf_db, fc_hz: q.fc_hz }))),
         ),
         builtin!(
             Receiver, per_polarization "cdc", "Chromatic-dispersion compensation in the frequency domain.", CdcBlock, needs [Samples], gives [],
+            model r"$$
+                Y(\omega) = X(\omega)\, e^{-j\, \beta_{2}\, \omega^{2} L / 2},
+                $$
+                the inverse of the dispersion of a length $L$ of the fibre (the link of the
+                specification, its whole length by default), exact on the block, taken periodic.",
             |q, _, ctx| {
                 let fiber = ctx.fiber(fiber_json(q.fiber.as_ref()))?;
                 Ok(Box::new(Cdc { length_km: q.length_km.unwrap_or(fiber.total_km()), fiber }))
@@ -46,6 +76,20 @@ pub(super) fn blocks() -> Vec<Extension> {
         ),
         builtin!(
             Receiver, per_polarization "dbp", "Digital back-propagation by the split-step method.", DbpBlock, needs [Samples], gives [],
+            model r"The split-step solution of the nonlinear Schrödinger equation with the coefficients
+                negated ($-\beta_{2}$, $-\gamma$, the loss restored), span by span from the receiver,
+                in symmetric steps whose nonlinear phase is
+                $$
+                \xi\, \gamma\, |A|^{2}\, L_{\mathrm{eff}}(\delta), \qquad
+                L_{\mathrm{eff}}(\delta) = \frac{2 \sinh(\alpha \delta / 2)}{\alpha},
+                $$
+                the effective length of a step of length $\delta$ (nonlinear_length effective; step:
+                $\delta$ itself), $\xi$ the nonlinear_scale (Ip & Kahn 2008); the steps of a span are
+                uniform or logarithmic (Bosco et al. 2000; Zhang et al. 2013). With steps_per_link the
+                whole link is back-propagated in equal lossless steps, each carrying the phase
+                $\xi\, \gamma\, |A|^{2}\, s\, L_{\mathrm{eff}}$ of its $s$ spans, the power filtered by
+                Gaussian taps when power_filter_taps is above 1 (Rafique et al. 2011, eq. (2); Häger &
+                Pfister 2021, eq. (9)).",
             |q, _, ctx| Ok(Box::new(Dbp::new(&q, ctx)?)),
         ),
     ]

@@ -263,7 +263,9 @@ fn _grid_conditions<'py>(py: Python<'py>, axes: &Bound<'py, PyAny>) -> PyResult<
 /// The blocks of the declarative links, their parameters and their ports.
 ///
 /// Returns:
-///     dict[str, dict]: for every block, its ``summary``, ``starts`` (it starts a link),
+///     dict[str, dict]: for every block, its ``summary``, its ``model`` (the equation it
+///     applies and its symbols, text with LaTeX between ``$`` and, displayed, between
+///     ``$$``; empty when it has none), ``starts`` (it starts a link),
 ///     ``role`` and ``role_title`` (its place in a link: ``source``, ``coding``,
 ///     ``waveform``, ``wireless_channel``, ``optical_channel``, ``hardware``,
 ///     ``receiver``, ``analysis``, ``system`` or ``other``, and its title), ``needs`` and
@@ -287,6 +289,7 @@ fn spec_blocks(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     for b in blocks::registry() {
         let d = PyDict::new(py);
         d.set_item("summary", b.summary)?;
+        d.set_item("model", b.model)?;
         d.set_item("starts", b.starts)?;
         d.set_item("role", b.role.name())?;
         d.set_item("role_title", b.role.title())?;

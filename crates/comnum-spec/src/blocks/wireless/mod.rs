@@ -91,6 +91,12 @@ pub(super) fn blocks() -> Vec<Extension> {
             MimoTxSpec,
             needs [Samples],
             gives [],
+            model r"Spatial multiplexing: symbol $i$ on antenna $i \bmod n_{t}$, scaled by $1/\sqrt{n_{t}}$
+                so that the antennas together radiate the power of the input. Alamouti: two antennas
+                send, over two channel uses (the columns),
+                $$
+                \frac{1}{\sqrt{2}} \begin{bmatrix} s_{1} & -s_{2}^{*} \\ s_{2} & s_{1}^{*} \end{bmatrix}.
+                $$",
             |q, _, _| Ok(Box::new(MimoTx::new(&q)?)),
         ),
         builtin!(
@@ -100,6 +106,16 @@ pub(super) fn blocks() -> Vec<Extension> {
             RayleighSpec,
             needs[Samples],
             gives[Csi],
+            model r"$$
+                y_{k} = H_{\lfloor k / L_{c} \rfloor}\, x_{k}, \qquad
+                H = \sqrt{\tfrac{K}{K+1}}\, H_{\mathrm{LOS}} + \sqrt{\tfrac{1}{K+1}}\, L_{r}\, G\, L_{t}^{T},
+                \qquad \mathbb{E}|h_{ij}|^{2} = 1,
+                $$
+                an $n_{r} \times n_{t}$ matrix constant over $L_{c}$ samples (coherence_samples; the
+                whole trial by default), $G$ of i.i.d. $\mathcal{CN}(0, 1)$ entries, $L_{r}$ and $L_{t}$
+                the Cholesky factors of the exponential correlation matrices of the arrays, $K$ the
+                Rician factor and $H_{\mathrm{LOS}}$ the all-ones matrix. The noise comes from the next
+                block, on the transmitted power summed over the antennas.",
             |q, _, _| Ok(Box::new(Rayleigh { p: q })),
         ),
         builtin!(
@@ -109,6 +125,14 @@ pub(super) fn blocks() -> Vec<Extension> {
             FlatFadingSpec,
             needs[Samples],
             gives[Csi],
+            model r"$$
+                y_{k} = g_{\lfloor k / L_{c} \rfloor}\, x_{k}, \qquad \mathbb{E}|g|^{2} = 1,
+                $$
+                one gain per stream, constant over $L_{c}$ samples (coherence_samples; the whole trial
+                by default): Rayleigh $g \sim \mathcal{CN}(0, 1)$; Rice of factor $K$, a line of sight
+                $\sqrt{K/(1+K)}$ plus $\mathcal{CN}(0, 1/(1+K))$; Nakagami-m, $|g|^{2} \sim \Gamma(m)/m$
+                with a uniform phase; Hoyt, a Gaussian of variance $1/(1+q^{2})$ on the real axis and
+                $q^{2}/(1+q^{2})$ on the imaginary one.",
             |q, _, _| Ok(Box::new(FlatFadingBlock::new(&q)?)),
         ),
         builtin!(
@@ -118,6 +142,15 @@ pub(super) fn blocks() -> Vec<Extension> {
             TdlSpec,
             needs[Samples],
             gives[Csi],
+            model r"$$
+                y[n] = \sum_{l} h_{l}[n]\, x[n - d_{l}], \qquad
+                \mathbb{E}\!\left[h_{l}[n]\, h_{l}^{*}[n+m]\right] = p_{l}\, J_{0}(2\pi f_{D} m / f_{s}),
+                $$
+                Rayleigh taps of the power-delay profile (powers $p_{l}$ normalised to a unit sum,
+                delays rounded to the sampling grid), each a sum of sinusoids with the Clarke/Jakes
+                spectrum of maximum Doppler shift $f_{D}$ (Zheng & Xiao 2003); the first tap of TDL-D
+                and TDL-E carries a specular component of Doppler shift $0.7 f_{D}$ (TR 38.901,
+                Section 7.7.2). With several antennas every tap is a matrix of independent processes.",
             |q, _, _| Ok(Box::new(TdlBlock::new(&q)?)),
         ),
         builtin!(
@@ -127,6 +160,15 @@ pub(super) fn blocks() -> Vec<Extension> {
             CdlSpec,
             needs[Samples],
             gives[Csi],
+            model r"$$
+                y_{u}[n] = \sum_{c} \sum_{s} h_{u, s, c}(n / f_{s})\, x_{s}[n - d_{c}],
+                $$
+                a tapped delay line with one tap per cluster $c$ of the profile at its delay scaled by
+                the RMS delay spread, the coefficient $h_{u, s, c}(t)$ of (7.5-22) of TR 38.901 between
+                transmit element $s$ and receive element $u$: the sum over the $M = 20$ rays of the
+                cluster of the array responses of their angles, random initial phases and the Doppler
+                shift of the velocity along the array axis (Sections 7.7.1 and 7.5); the first cluster
+                of CDL-D and CDL-E holds a specular ray.",
             |q, _, _| Ok(Box::new(CdlBlock::new(&q)?)),
         ),
         builtin!(

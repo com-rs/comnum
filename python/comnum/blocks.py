@@ -147,6 +147,16 @@ class ReferenceSync(Native):
 class Awgn(Native):
     """Add white Gaussian noise for an SNR in a bandwidth.
 
+    .. math::
+
+        y[n] = x[n] + w[n], \\qquad w[n] \\sim \\mathcal{CN}(0, \\sigma^{2}), \\qquad
+        \\sigma^{2} = \\frac{f_{s}}{B}\\, \\frac{P}{\\mathrm{SNR}},
+
+    with :math:`P` the power of the signal (reference signal: its expected power when the
+    transmitter declared it, else the measured one; unit: :math:`1/n_{\\mathrm{sps}}`, the power
+    of unit-energy symbols), :math:`B` the noise bandwidth (the symbol rate by default) and
+    :math:`f_{s}` the sampling rate; the same variance on every antenna.
+
     Needs: samples. Gives: noise.
 
     Args:
@@ -173,6 +183,16 @@ class Awgn(Native):
 class AwgnEbn0(Native):
     """Add white Gaussian noise for an E_b/N_0 (matched-filter definition), on the expected power of the signal.
 
+    .. math::
+
+        y[n] = x[n] + w[n], \\qquad w[n] \\sim \\mathcal{CN}(0, \\sigma^{2}), \\qquad
+        \\sigma^{2} = \\frac{P\\, n_{\\mathrm{sps}}}{b\\, E_{b}/N_{0}},
+
+    with :math:`P` the expected power of the signal (summed over the antennas),
+    :math:`n_{\\mathrm{sps}}` the samples per symbol and :math:`b` the information bits per symbol:
+    :math:`R \\log_{2} M` for a code of rate :math:`R`, the entropy of the source for a shaped
+    constellation.
+
     Needs: samples, constellation. Gives: noise.
 
     Args:
@@ -190,6 +210,15 @@ class AwgnEbn0(Native):
 
 class PhaseNoise(Native):
     """Wiener phase noise.
+
+    .. math::
+
+        y[n] = x[n]\\, e^{j\\phi[n]}, \\qquad \\phi[n] = \\phi[n-1] + \\Delta[n], \\qquad
+        \\Delta[n] \\sim \\mathcal{N}(0, \\sigma^{2}), \\qquad \\sigma^{2} = \\frac{2\\pi\\, \\Delta\\nu}{f_{s}},
+
+    a Wiener process of linewidth :math:`\\Delta\\nu` (or of the increment standard deviation
+    :math:`\\sigma` given), starting at :math:`\\phi[0] = 0` (origin zero) or at :math:`\\phi[0] = \\Delta[0]`
+    (origin step); one oscillator for every antenna.
 
     Needs: samples. Gives: nothing.
 
@@ -217,6 +246,13 @@ class PhaseNoise(Native):
 class Cfo(Native):
     """Carrier frequency offset.
 
+    .. math::
+
+        y[n] = x[n]\\, e^{j\\omega (n - n_{c})}, \\qquad \\omega = \\frac{2\\pi\\, \\Delta f}{f_{s}},
+
+    with :math:`n_{c} = 0`, or :math:`n_{c} = N/2` for a block of :math:`N` samples whose phase is zero at
+    its middle (centred).
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -243,6 +279,14 @@ class Cfo(Native):
 class ClockOffset(Native):
     """Sampling clock offset: the samples at m (1 + ζ) T (cubic interpolation).
 
+    .. math::
+
+        y[m] = x\\big(m\\, (1 + \\zeta)\\big), \\qquad \\zeta = \\mathrm{ppm} \\times 10^{-6},
+
+    the samples of a receiver whose sampling period is :math:`(1 + \\zeta)\\, T` (Speth et al.
+    1999), interpolated between the samples of :math:`x` by the cubic Lagrange kernel, zero
+    beyond the end of the block.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -260,6 +304,14 @@ class ClockOffset(Native):
 
 class Fir(Native):
     """Linear channel with complex taps.
+
+    .. math::
+
+        y[n] = \\sum_{k=0}^{K-1} h[k]\\, x[n-k],
+
+    causal: the output keeps the delay of the taps and the length of the input; centred:
+    the taps are centred on the samples, the delay :math:`(K-1)/2` removed (OptiCommPy
+    firFilter).
 
     Needs: samples. Gives: nothing.
 
@@ -280,6 +332,15 @@ class Fir(Native):
 class RxIq(Native):
     """Receiver IQ imbalance [Re y; Im y] = T [Re x; Im x].
 
+    .. math::
+
+        \\begin{bmatrix} \\Re\\, y[n] \\\\ \\Im\\, y[n] \\end{bmatrix} =
+        \\begin{bmatrix} t_{00} & t_{01} \\\\ t_{10} & t_{11} \\end{bmatrix}
+        \\begin{bmatrix} \\Re\\, x[n] \\\\ \\Im\\, x[n] \\end{bmatrix},
+
+    a real matrix on the in-phase and quadrature components of every sample (Schenk 2008,
+    ch. 4); the identity is no imbalance.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -298,6 +359,13 @@ class RxIq(Native):
 class TxIq(Native):
     """Transmitter IQ imbalance y = x + β x*.
 
+    .. math::
+
+        y[n] = x[n] + \\beta\\, x^{*}[n],
+
+    the image of the signal with the coefficient :math:`\\beta` of the IQ modulator (:math:`\\beta = 0`:
+    no imbalance; Schenk 2008, ch. 4).
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -315,6 +383,20 @@ class TxIq(Native):
 
 class Adc(Native):
     """Analogue-to-digital converter: front-end bandwidth, clock jitter, ENOB noise and uniform quantisation with clipping.
+
+    On each of the in-phase and quadrature components, in this order: a Gaussian low-pass
+    filter of 3 dB bandwidth :math:`B` (the front end), the sampling jitter
+    :math:`x(t_{n}) + \\delta_{n}\\, x'(t_{n})` with :math:`\\delta_{n} \\sim \\mathcal{N}(0, \\sigma_{j}^{2})`,
+    white noise of variance :math:`\\frac{\\Delta^{2}}{12}\\, (4^{N - \\mathrm{ENOB}} - 1)`, then the
+    uniform mid-rise quantiser of :math:`N` bits and full scale :math:`A`,
+
+    .. math::
+
+        q(x) = \\mathrm{clip}\\!\\left(\\Delta \\left(\\left\\lfloor x/\\Delta \\right\\rfloor + \\tfrac{1}{2}\\right),\\;
+        -A + \\tfrac{\\Delta}{2},\\; A - \\tfrac{\\Delta}{2}\\right), \\qquad \\Delta = \\frac{2A}{2^{N}},
+
+    with :math:`A` the full scale given, or the loading factor times the RMS value of one
+    dimension (the factor that minimises the error of a Gaussian input by default).
 
     Needs: samples. Gives: nothing.
 
@@ -357,6 +439,18 @@ class Adc(Native):
 class Dac(Native):
     """Digital-to-analogue converter: uniform quantisation with clipping and output bandwidth.
 
+    On each of the in-phase and quadrature components, the uniform mid-rise quantiser of
+    :math:`N` bits and full scale :math:`A`,
+
+    .. math::
+
+        q(x) = \\mathrm{clip}\\!\\left(\\Delta \\left(\\left\\lfloor x/\\Delta \\right\\rfloor + \\tfrac{1}{2}\\right),\\;
+        -A + \\tfrac{\\Delta}{2},\\; A - \\tfrac{\\Delta}{2}\\right), \\qquad \\Delta = \\frac{2A}{2^{N}},
+
+    then a Gaussian low-pass filter of 3 dB bandwidth :math:`B` (the output); :math:`A` is the full
+    scale given, or the loading factor times the RMS value of one dimension. The samples
+    stay at the rate of the signal (no zero-order hold).
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -392,6 +486,15 @@ class Dac(Native):
 class Fiber(Native):
     """Linear fibre (loss and dispersion, OptiCommPy linearFiberChannel).
 
+    .. math::
+
+        A(L, \\omega) = A(0, \\omega)\\, \\exp\\!\\left(-\\frac{\\alpha}{2}\\, L + j\\, \\frac{\\beta_{2}}{2}\\, \\omega^{2} L\\right),
+
+    the loss and the chromatic dispersion of a length :math:`L`, exact in the frequency domain
+    on the block (OptiCommPy linearFiberChannel), :math:`\\alpha` the power attenuation and
+    :math:`\\beta_{2}` the group-velocity dispersion of the fibre; compensate_loss multiplies by
+    :math:`e^{\\alpha L / 2}`.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -417,6 +520,20 @@ class Fiber(Native):
 
 class Ssfm(Native):
     """Split-step Fourier propagation over the link, one polarisation.
+
+    The nonlinear Schrödinger equation of one polarisation,
+
+    .. math::
+
+        \\frac{\\partial A}{\\partial z} = -\\frac{\\alpha}{2}\\, A
+        - j\\, \\frac{\\beta_{2}}{2}\\, \\frac{\\partial^{2} A}{\\partial t^{2}} + j\\, \\gamma\\, |A|^{2} A,
+
+    solved span by span by the symmetric split-step Fourier method: a half linear step in
+    the frequency domain, the nonlinear phase :math:`\\gamma\\, |A|^{2}\\, h` over the step :math:`h` (the
+    power at the middle of the step; effective_length, :math:`\\gamma\\, |A|^{2}\\, L_{\\mathrm{eff}}(h)`
+    with the power at its start, Optilux; trapezoidal, the mean of the powers at both ends,
+    OptiCommPy), a half linear step; after every span an EDFA with ASE, an ideal gain
+    :math:`e^{\\alpha L_{\\mathrm{span}}}` or nothing.
 
     Needs: samples. Gives: nothing.
 
@@ -474,6 +591,15 @@ class Ssfm(Native):
 class Edfa(Native):
     """Erbium-doped fibre amplifier with ASE.
 
+    .. math::
+
+        y[n] = \\sqrt{G}\\, x[n] + w[n], \\qquad w[n] \\sim \\mathcal{CN}(0, N_{\\mathrm{ASE}}\\, f_{s}), \\qquad
+        N_{\\mathrm{ASE}} = (G - 1)\\, n_{\\mathrm{sp}}\\, h f_{c}, \\qquad
+        n_{\\mathrm{sp}} = \\frac{G\\, \\mathrm{NF} - 1}{2\\, (G - 1)},
+
+    the amplified spontaneous emission of one polarisation over the simulation bandwidth
+    :math:`f_{s}` (Essiambre et al. 2010, eq. (54)), drawn independently on every polarisation.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -500,6 +626,13 @@ class Edfa(Native):
 class Cdc(Native):
     """Chromatic-dispersion compensation in the frequency domain.
 
+    .. math::
+
+        Y(\\omega) = X(\\omega)\\, e^{-j\\, \\beta_{2}\\, \\omega^{2} L / 2},
+
+    the inverse of the dispersion of a length :math:`L` of the fibre (the link of the
+    specification, its whole length by default), exact on the block, taken periodic.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -520,6 +653,23 @@ class Cdc(Native):
 
 class Dbp(Native):
     """Digital back-propagation by the split-step method.
+
+    The split-step solution of the nonlinear Schrödinger equation with the coefficients
+    negated (:math:`-\\beta_{2}`, :math:`-\\gamma`, the loss restored), span by span from the receiver,
+    in symmetric steps whose nonlinear phase is
+
+    .. math::
+
+        \\xi\\, \\gamma\\, |A|^{2}\\, L_{\\mathrm{eff}}(\\delta), \\qquad
+        L_{\\mathrm{eff}}(\\delta) = \\frac{2 \\sinh(\\alpha \\delta / 2)}{\\alpha},
+
+    the effective length of a step of length :math:`\\delta` (nonlinear_length effective; step:
+    :math:`\\delta` itself), :math:`\\xi` the nonlinear_scale (Ip & Kahn 2008); the steps of a span are
+    uniform or logarithmic (Bosco et al. 2000; Zhang et al. 2013). With steps_per_link the
+    whole link is back-propagated in equal lossless steps, each carrying the phase
+    :math:`\\xi\\, \\gamma\\, |A|^{2}\\, s\\, L_{\\mathrm{eff}}` of its :math:`s` spans, the power filtered by
+    Gaussian taps when power_filter_taps is above 1 (Rafique et al. 2011, eq. (2); Häger &
+    Pfister 2021, eq. (9)).
 
     Needs: samples. Gives: nothing.
 
@@ -589,6 +739,15 @@ class Dbp(Native):
 class PulseShape(Native):
     """Upsample and filter with a transmit pulse, then normalise to unit power (the expected power of symbols of known energy, else the measured one).
 
+    .. math::
+
+        y[n] = a \\sum_{k} s[k]\\, g[n - k\\, n_{\\mathrm{sps}}],
+
+    the symbols upsampled by :math:`n_{\\mathrm{sps}}` and filtered by the pulse :math:`g` (rect, NRZ,
+    RZ, raised cosine or root raised cosine of the roll-off and the number of taps given),
+    then scaled to unit power: :math:`a = \\sqrt{n_{\\mathrm{sps}} / (E_{s} \\sum_{n} g^{2}[n])}` for
+    symbols of known energy :math:`E_{s}`, by the measured power otherwise.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -617,6 +776,13 @@ class PulseShape(Native):
 class Normalize(Native):
     """Scale the samples to a mean power.
 
+    .. math::
+
+        y[n] = \\sqrt{\\frac{P}{\\overline{|x|^{2}}}}\\; x[n],
+
+    with :math:`\\overline{|x|^{2}}` the mean power of the samples over all the streams and :math:`P`
+    the target power (1 W, or power_dbm).
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -635,6 +801,11 @@ class Normalize(Native):
 class Resample(Native):
     """Band-limited resampling of the block (FFT) to a number of samples per symbol.
 
+    Band-limited resampling by the FFT of the block: the spectrum is zero-padded or
+    truncated to the new number of samples, :math:`N' = N\\, n_{\\mathrm{sps}}' / n_{\\mathrm{sps}}`,
+    so that the sampling rate becomes :math:`f_{s}\\, n_{\\mathrm{sps}}' / n_{\\mathrm{sps}}` without
+    distortion of the band kept.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -652,6 +823,14 @@ class Resample(Native):
 
 class MatchedFilter(Native):
     """Filter with a receive pulse at the current samples per symbol.
+
+    .. math::
+
+        y[n] = \\sum_{k} g[k]\\, x[n - k],
+
+    the receive pulse :math:`g` at the samples per symbol of the signal (real and symmetric: the
+    matched filter of the transmit pulse of the same kind), the delay of the taps removed
+    (OptiCommPy firFilter).
 
     Needs: samples. Gives: nothing.
 
@@ -675,6 +854,13 @@ class MatchedFilter(Native):
 class Decimate(Native):
     """Reduce the samples per symbol.
 
+    .. math::
+
+        y[k] = x[k\\, D + \\delta], \\qquad D = n_{\\mathrm{sps}} / n_{\\mathrm{sps}}',
+
+    with the sampling phase :math:`\\delta` of largest variance among the :math:`D` phases
+    (max_variance, OptiCommPy decimate) or the offset given.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -697,6 +883,19 @@ class Decimate(Native):
 class Gardner(Native):
     """Gardner clock recovery at 2 samples per symbol.
 
+    At two samples per symbol, the timing error of every symbol,
+
+    .. math::
+
+        e = \\Re\\{x_{1}^{*}\\, (x_{2} - x_{0})\\}
+        \\quad \\text{or, for Nyquist pulses,} \\quad
+        e = |x_{1}|^{2} \\left(|x_{0}|^{2} - |x_{2}|^{2}\\right),
+
+    with :math:`x_{0}`, :math:`x_{2}` the samples at the symbol instants and :math:`x_{1}` the one between,
+    goes through the proportional-integral filter :math:`u_{k} = k_{p}\\, e_{k} + k_{i} \\sum_{i \\le k} e_{i}`,
+    which moves the fractional instant of a cubic Lagrange interpolator (OptiCommPy
+    gardnerClockRecovery); the samples are normalised to unit power first.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -718,6 +917,19 @@ class Gardner(Native):
 
 class AdaptiveEqualizer(Native):
     """Adaptive FIR equaliser, output at 1 sample per symbol; the n × n butterfly over the polarisations or antennas.
+
+    .. math::
+
+        y_{m}[k] = \\sum_{N=1}^{n} \\sum_{t=0}^{L-1} h_{m,N}[t]\\, x_{N}[k\\, n_{\\mathrm{sps}} + t], \\qquad
+        h_{m,N} \\leftarrow h_{m,N} + \\mu\\, e_{m}[k]\\, x_{N}^{*},
+
+    the :math:`n \\times n` butterfly of FIR filters of :math:`L` taps, one output per symbol
+    (OptiCommPy mimoAdaptEqualizer), adapted by the stochastic gradient of the error of
+    the algorithm: cma, :math:`e = (R - |y|^{2})\\, y` with :math:`R = \\mathbb{E}|s|^{4} / \\mathbb{E}|s|^{2}`
+    (Godard); rde, :math:`e = (\\hat{R}^{2} - |y|^{2})\\, y` with :math:`\\hat{R}` the constellation radius
+    nearest to :math:`|y|`; nlms, :math:`e = (s - y) / \\|x\\|^{2}` on the transmitted symbols; dd-lms,
+    :math:`e = \\hat{s} - y` on the decisions. The update_rule keeps the step constant (lms),
+    normalises it by :math:`\\|x\\|^{2}` (nlms) or applies it to the sign of the error (sign).
 
     Needs: samples, constellation. Gives: nothing.
 
@@ -760,6 +972,15 @@ class AdaptiveEqualizer(Native):
 class Dfe(Native):
     """Decision-feedback equaliser (a feedforward FIR on the samples, a feedback FIR on the decisions), output at 1 sample per symbol; records mse (the mean squared error of the last half of the block).
 
+    .. math::
+
+        y_{k} = \\sum_{t=0}^{N_{f}-1} f_{t}\\, x[k\\, n_{\\mathrm{sps}} + t] - \\sum_{j=1}^{N_{b}} b_{j}\\, \\hat{s}_{k-j},
+
+    a feedforward FIR on the samples and a feedback FIR on the past decisions :math:`\\hat{s}`
+    (the nearest constellation point, or the transmitted symbol during the training
+    symbols), both adapted by the stochastic gradient of :math:`e_{k} = \\hat{s}_{k} - y_{k}` with
+    the step :math:`\\mu` (Proakis & Salehi, Sec. 9.5; Austin 1967).
+
     Needs: samples, constellation. Gives: nothing.
 
     Args:
@@ -798,6 +1019,13 @@ class Dfe(Native):
 class Mlse(Native):
     """Maximum-likelihood sequence detection over the given symbol-spaced channel taps (Viterbi on the trellis of the channel memory), at 1 sample per symbol: the output is the decided constellation points.
 
+    .. math::
+
+        \\hat{\\mathbf{s}} = \\arg\\min_{\\mathbf{s}} \\sum_{k} \\left| r_{k} - \\sum_{l=0}^{L-1} h_{l}\\, s_{k-l} \\right|^{2},
+
+    the maximum-likelihood sequence over the :math:`L` symbol-spaced taps given, by the Viterbi
+    algorithm on the trellis of the :math:`M^{L-1}` states of the channel memory (Forney 1972).
+
     Needs: samples, constellation. Gives: nothing.
 
     Args:
@@ -815,6 +1043,16 @@ class Mlse(Native):
 
 class Foe(Native):
     """Frequency-offset estimation by the M-th power and correction; records foe_hz.
+
+    .. math::
+
+        \\hat{f} = \\frac{1}{M} \\arg\\max_{f} \\left| \\sum_{n} x^{M}[n]\\, e^{-j 2\\pi f n / f_{s}} \\right|, \\qquad
+        y[n] = x[n]\\, e^{-j 2\\pi \\hat{f} n / f_{s}},
+
+    the :math:`M`-th power removes the modulation of a constellation with an :math:`M`-fold symmetry
+    (QAM: :math:`M = 4`); the peak of the periodogram is refined between the bins by a
+    golden-section search (refined), else limited to the bin spacing :math:`f_{s} / (M N)`
+    (OptiCommPy fourthPowerFOE).
 
     Needs: samples. Gives: nothing.
 
@@ -835,6 +1073,18 @@ class Foe(Native):
 class Bps(Native):
     """Blind phase search, unwrapped with a period of π/2, and correction.
 
+    .. math::
+
+        \\hat{\\varphi}[n] = \\arg\\min_{\\varphi_{b}} \\sum_{k=-N}^{N}
+        \\left| x[n+k]\\, e^{-j\\varphi_{b}} - D\\!\\left(x[n+k]\\, e^{-j\\varphi_{b}}\\right) \\right|^{2}, \\qquad
+        \\varphi_{b} = \\frac{b}{B}\\, \\frac{\\pi}{2}, \\quad b = 0, \\dots, B-1,
+
+    the blind phase search of Pfau, Hoffmann and Noé (2009): the test phase whose
+    derotated samples are nearest to the constellation over the window of :math:`2N+1` symbols,
+    :math:`D(\\cdot)` the nearest point; the estimate is unwrapped with a period of :math:`\\pi/2` and
+    removed, :math:`y[n] = x[n]\\, e^{-j\\hat{\\varphi}[n]}`. A rotation by a multiple of :math:`\\pi/2`
+    remains (frame_sync or differential coding resolves it).
+
     Needs: samples, constellation. Gives: nothing.
 
     Args:
@@ -854,6 +1104,15 @@ class Bps(Native):
 class Viterbi(Native):
     """Viterbi–Viterbi phase estimation and correction.
 
+    .. math::
+
+        \\hat{\\theta}[n] = \\frac{1}{M} \\arg \\sum_{k=-N/2}^{N/2} x^{M}[n+k], \\qquad
+        y[n] = x[n]\\, e^{-j\\left(\\hat{\\theta}[n] + \\pi/M\\right)},
+
+    the Viterbi–Viterbi estimate over a centred window of :math:`N` symbols, unwrapped with a
+    period of :math:`2\\pi/M`, :math:`\\pi/M` the reference phase of QPSK and square QAM (whose :math:`M`-th
+    moment is negative). A rotation by a multiple of :math:`2\\pi/M` remains.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -872,6 +1131,17 @@ class Viterbi(Native):
 
 class Ddpll(Native):
     """Decision-directed phase-locked loop.
+
+    A decision-directed phase-locked loop (OptiCommPy ddpll): the derotated sample
+    :math:`y[n] = x[n]\\, e^{-j\\hat{\\theta}[n]}` and its decision :math:`\\hat{s}[n]` give the error
+
+    .. math::
+
+        e[n] = \\Im\\!\\left(y[n]\\, \\hat{s}^{*}[n]\\right),
+
+    filtered by the proportional-integral loop filter of time constants :math:`\\tau_{1}`,
+    :math:`\\tau_{2}` (discretised by the bilinear transform at the symbol rate) and integrated
+    by a VCO of gain :math:`K_{v}` into the next phase :math:`\\hat{\\theta}[n+1]`.
 
     Needs: samples, constellation. Gives: nothing.
 
@@ -1352,6 +1622,19 @@ class WdmTx(Native):
 class Manakov(Native):
     """Dual-polarisation nonlinear propagation over the link (Manakov equation, split step with the phase at the middle of the step, Optilux's effective-length one or OptiCommPy's trapezoidal one), EDFAs with ASE.
 
+    .. math::
+
+        \\frac{\\partial A_{x,y}}{\\partial z} = -\\frac{\\alpha}{2}\\, A_{x,y}
+        - j\\, \\frac{\\beta_{2}}{2}\\, \\frac{\\partial^{2} A_{x,y}}{\\partial t^{2}}
+        + j\\, \\frac{8}{9}\\, \\gamma \\left(|A_{x}|^{2} + |A_{y}|^{2}\\right) A_{x,y},
+
+    the Manakov equation of the two polarisations, solved by the split-step method (the
+    nonlinear phase at the middle of the step by default, Optilux's effective length or
+    OptiCommPy's trapezoidal mean), the steps bounded by the four-wave-mixing phase of
+    Musetti et al. 2018, by the nonlinear phase per step or logarithmic (Bosco et al.
+    2000); after every span an EDFA with ASE on both polarisations, an ideal gain or
+    nothing. Polarisation-mode dispersion is neglected (see pmd).
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -1427,6 +1710,20 @@ class Manakov(Native):
 
 class Pmd(Native):
     """Random rotation of the polarisations and polarisation-mode dispersion of a dual-polarisation signal, a new realisation every trial.
+
+    A concatenation of birefringent sections, each a uniform SU(2) rotation :math:`R_{k}` followed
+    by the differential group delay :math:`\\tau_{k}` between its principal states,
+
+    .. math::
+
+        \\begin{bmatrix} A_{x} \\\\ A_{y} \\end{bmatrix} \\leftarrow
+        \\begin{bmatrix} e^{-j\\omega \\tau_{k}/2} & 0 \\\\ 0 & e^{j\\omega \\tau_{k}/2} \\end{bmatrix}
+        R_{k} \\begin{bmatrix} A_{x} \\\\ A_{y} \\end{bmatrix}, \\qquad
+        \\tau_{k} \\sim \\mathcal{N}\\!\\left(\\bar\\tau, (\\bar\\tau/5)^{2}\\right),
+
+    with :math:`\\bar\\tau` set so that the mean DGD of the link is mean_dgd_ps (the coarse-step
+    model of Marcuse, Menyuk and Wai 1997; 0: the rotations alone), or a single real
+    rotation by theta_deg; a new realisation every trial.
 
     Needs: samples. Gives: nothing.
 
@@ -1524,6 +1821,14 @@ class WdmRx(Native):
 class MimoTx(Native):
     """Spread the symbols over n_tx antennas: spatial multiplexing (power 1/n_tx per antenna) or Alamouti's code.
 
+    Spatial multiplexing: symbol :math:`i` on antenna :math:`i \\bmod n_{t}`, scaled by :math:`1/\\sqrt{n_{t}}`
+    so that the antennas together radiate the power of the input. Alamouti: two antennas
+    send, over two channel uses (the columns),
+
+    .. math::
+
+        \\frac{1}{\\sqrt{2}} \\begin{bmatrix} s_{1} & -s_{2}^{*} \\\\ s_{2} & s_{1}^{*} \\end{bmatrix}.
+
     Needs: samples. Gives: nothing.
 
     Args:
@@ -1542,6 +1847,18 @@ class MimoTx(Native):
 
 class Rayleigh(Native):
     """Flat fading y = H x on every antenna; records the channel for a genie-aided receiver.
+
+    .. math::
+
+        y_{k} = H_{\\lfloor k / L_{c} \\rfloor}\\, x_{k}, \\qquad
+        H = \\sqrt{\\tfrac{K}{K+1}}\\, H_{\\mathrm{LOS}} + \\sqrt{\\tfrac{1}{K+1}}\\, L_{r}\\, G\\, L_{t}^{T},
+        \\qquad \\mathbb{E}|h_{ij}|^{2} = 1,
+
+    an :math:`n_{r} \\times n_{t}` matrix constant over :math:`L_{c}` samples (coherence_samples; the
+    whole trial by default), :math:`G` of i.i.d. :math:`\\mathcal{CN}(0, 1)` entries, :math:`L_{r}` and :math:`L_{t}`
+    the Cholesky factors of the exponential correlation matrices of the arrays, :math:`K` the
+    Rician factor and :math:`H_{\\mathrm{LOS}}` the all-ones matrix. The noise comes from the next
+    block, on the transmitted power summed over the antennas.
 
     Needs: samples. Gives: csi.
 
@@ -1591,6 +1908,16 @@ class Rayleigh(Native):
 class FlatFading(Native):
     """Flat fading of every stream by its own gain, Rayleigh, Rice, Nakagami-m or Hoyt; records the gains for a genie-aided receiver.
 
+    .. math::
+
+        y_{k} = g_{\\lfloor k / L_{c} \\rfloor}\\, x_{k}, \\qquad \\mathbb{E}|g|^{2} = 1,
+
+    one gain per stream, constant over :math:`L_{c}` samples (coherence_samples; the whole trial
+    by default): Rayleigh :math:`g \\sim \\mathcal{CN}(0, 1)`; Rice of factor :math:`K`, a line of sight
+    :math:`\\sqrt{K/(1+K)}` plus :math:`\\mathcal{CN}(0, 1/(1+K))`; Nakagami-m, :math:`|g|^{2} \\sim \\Gamma(m)/m`
+    with a uniform phase; Hoyt, a Gaussian of variance :math:`1/(1+q^{2})` on the real axis and
+    :math:`q^{2}/(1+q^{2})` on the imaginary one.
+
     Needs: samples. Gives: csi.
 
     Args:
@@ -1625,6 +1952,17 @@ class FlatFading(Native):
 
 class Tdl(Native):
     """Tapped-delay-line multipath fading with Clarke/Jakes Doppler; records the taps for a genie-aided receiver.
+
+    .. math::
+
+        y[n] = \\sum_{l} h_{l}[n]\\, x[n - d_{l}], \\qquad
+        \\mathbb{E}\\!\\left[h_{l}[n]\\, h_{l}^{*}[n+m]\\right] = p_{l}\\, J_{0}(2\\pi f_{D} m / f_{s}),
+
+    Rayleigh taps of the power-delay profile (powers :math:`p_{l}` normalised to a unit sum,
+    delays rounded to the sampling grid), each a sum of sinusoids with the Clarke/Jakes
+    spectrum of maximum Doppler shift :math:`f_{D}` (Zheng & Xiao 2003); the first tap of TDL-D
+    and TDL-E carries a specular component of Doppler shift :math:`0.7 f_{D}` (TR 38.901,
+    Section 7.7.2). With several antennas every tap is a matrix of independent processes.
 
     Needs: samples. Gives: csi.
 
@@ -1663,6 +2001,17 @@ class Tdl(Native):
 
 class Cdl(Native):
     """Clustered delay line of 3GPP TR 38.901 between uniform linear arrays (one tap per cluster, random ray phases and coupling); records the taps for a genie-aided receiver.
+
+    .. math::
+
+        y_{u}[n] = \\sum_{c} \\sum_{s} h_{u, s, c}(n / f_{s})\\, x_{s}[n - d_{c}],
+
+    a tapped delay line with one tap per cluster :math:`c` of the profile at its delay scaled by
+    the RMS delay spread, the coefficient :math:`h_{u, s, c}(t)` of (7.5-22) of TR 38.901 between
+    transmit element :math:`s` and receive element :math:`u`: the sum over the :math:`M = 20` rays of the
+    cluster of the array responses of their angles, random initial phases and the Doppler
+    shift of the velocity along the array axis (Sections 7.7.1 and 7.5); the first cluster
+    of CDL-D and CDL-E holds a specular ray.
 
     Needs: samples. Gives: csi.
 

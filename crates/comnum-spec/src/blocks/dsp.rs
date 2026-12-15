@@ -35,10 +35,22 @@ pub(super) fn blocks() -> Vec<Extension> {
             PulseSpec,
             needs [Samples],
             gives [],
+            model r"$$
+                y[n] = a \sum_{k} s[k]\, g[n - k\, n_{\mathrm{sps}}],
+                $$
+                the symbols upsampled by $n_{\mathrm{sps}}$ and filtered by the pulse $g$ (rect, NRZ,
+                RZ, raised cosine or root raised cosine of the roll-off and the number of taps given),
+                then scaled to unit power: $a = \sqrt{n_{\mathrm{sps}} / (E_{s} \sum_{n} g^{2}[n])}$ for
+                symbols of known energy $E_{s}$, by the measured power otherwise.",
             |q, _, _| Ok(Box::new(PulseShaping::new(&q)?)),
         ),
         builtin!(
             Receiver, "normalize", "Scale the samples to a mean power.", Normalize, needs [Samples], gives [],
+            model r"$$
+                y[n] = \sqrt{\frac{P}{\overline{|x|^{2}}}}\; x[n],
+                $$
+                with $\overline{|x|^{2}}$ the mean power of the samples over all the streams and $P$
+                the target power (1 W, or power_dbm).",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
@@ -47,6 +59,10 @@ pub(super) fn blocks() -> Vec<Extension> {
             Resample,
             needs [Samples],
             gives [],
+            model r"Band-limited resampling by the FFT of the block: the spectrum is zero-padded or
+                truncated to the new number of samples, $N' = N\, n_{\mathrm{sps}}' / n_{\mathrm{sps}}$,
+                so that the sampling rate becomes $f_{s}\, n_{\mathrm{sps}}' / n_{\mathrm{sps}}$ without
+                distortion of the band kept.",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
@@ -55,14 +71,35 @@ pub(super) fn blocks() -> Vec<Extension> {
             MatchedSpec,
             needs [Samples],
             gives [],
+            model r"$$
+                y[n] = \sum_{k} g[k]\, x[n - k],
+                $$
+                the receive pulse $g$ at the samples per symbol of the signal (real and symmetric: the
+                matched filter of the transmit pulse of the same kind), the delay of the taps removed
+                (OptiCommPy firFilter).",
             |q, _, _| Ok(Box::new(MatchedFilter::new(q)?)),
         ),
         builtin!(
             Receiver, per_polarization "decimate", "Reduce the samples per symbol.", DecimateSpec, needs [Samples], gives [],
+            model r"$$
+                y[k] = x[k\, D + \delta], \qquad D = n_{\mathrm{sps}} / n_{\mathrm{sps}}',
+                $$
+                with the sampling phase $\delta$ of largest variance among the $D$ phases
+                (max_variance, OptiCommPy decimate) or the offset given.",
             |q, _, _| Ok(Box::new(Decimate::new(&q))),
         ),
         builtin!(
             Receiver, per_polarization "gardner", "Gardner clock recovery at 2 samples per symbol.", Gardner, needs [Samples], gives [],
+            model r"At two samples per symbol, the timing error of every symbol,
+                $$
+                e = \Re\{x_{1}^{*}\, (x_{2} - x_{0})\}
+                \quad \text{or, for Nyquist pulses,} \quad
+                e = |x_{1}|^{2} \left(|x_{0}|^{2} - |x_{2}|^{2}\right),
+                $$
+                with $x_{0}$, $x_{2}$ the samples at the symbol instants and $x_{1}$ the one between,
+                goes through the proportional-integral filter $u_{k} = k_{p}\, e_{k} + k_{i} \sum_{i \le k} e_{i}$,
+                which moves the fractional instant of a cubic Lagrange interpolator (OptiCommPy
+                gardnerClockRecovery); the samples are normalised to unit power first.",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
@@ -71,6 +108,17 @@ pub(super) fn blocks() -> Vec<Extension> {
             EqualizerSpec,
             needs [Samples, Constellation],
             gives [],
+            model r"$$
+                y_{m}[k] = \sum_{N=1}^{n} \sum_{t=0}^{L-1} h_{m,N}[t]\, x_{N}[k\, n_{\mathrm{sps}} + t], \qquad
+                h_{m,N} \leftarrow h_{m,N} + \mu\, e_{m}[k]\, x_{N}^{*},
+                $$
+                the $n \times n$ butterfly of FIR filters of $L$ taps, one output per symbol
+                (OptiCommPy mimoAdaptEqualizer), adapted by the stochastic gradient of the error of
+                the algorithm: cma, $e = (R - |y|^{2})\, y$ with $R = \mathbb{E}|s|^{4} / \mathbb{E}|s|^{2}$
+                (Godard); rde, $e = (\hat{R}^{2} - |y|^{2})\, y$ with $\hat{R}$ the constellation radius
+                nearest to $|y|$; nlms, $e = (s - y) / \|x\|^{2}$ on the transmitted symbols; dd-lms,
+                $e = \hat{s} - y$ on the decisions. The update_rule keeps the step constant (lms),
+                normalises it by $\|x\|^{2}$ (nlms) or applies it to the sign of the error (sign).",
             |q, label, _| Ok(Box::new(Equalizer::new(&q, label)?)),
         ),
         builtin!(
@@ -79,6 +127,13 @@ pub(super) fn blocks() -> Vec<Extension> {
             DfeSpec,
             needs [Samples, Constellation],
             gives [],
+            model r"$$
+                y_{k} = \sum_{t=0}^{N_{f}-1} f_{t}\, x[k\, n_{\mathrm{sps}} + t] - \sum_{j=1}^{N_{b}} b_{j}\, \hat{s}_{k-j},
+                $$
+                a feedforward FIR on the samples and a feedback FIR on the past decisions $\hat{s}$
+                (the nearest constellation point, or the transmitted symbol during the training
+                symbols), both adapted by the stochastic gradient of $e_{k} = \hat{s}_{k} - y_{k}$ with
+                the step $\mu$ (Proakis & Salehi, Sec. 9.5; Austin 1967).",
             |q, label, _| Ok(Box::new(DfeBlock::new(&q, label)?)),
         ),
         builtin!(
@@ -87,6 +142,11 @@ pub(super) fn blocks() -> Vec<Extension> {
             MlseSpec,
             needs [Samples, Constellation],
             gives [],
+            model r"$$
+                \hat{\mathbf{s}} = \arg\min_{\mathbf{s}} \sum_{k} \left| r_{k} - \sum_{l=0}^{L-1} h_{l}\, s_{k-l} \right|^{2},
+                $$
+                the maximum-likelihood sequence over the $L$ symbol-spaced taps given, by the Viterbi
+                algorithm on the trellis of the $M^{L-1}$ states of the channel memory (Forney 1972).",
             |q, _, _| Ok(Box::new(MlseBlock::new(&q)?)),
         ),
         builtin!(
@@ -95,6 +155,14 @@ pub(super) fn blocks() -> Vec<Extension> {
             FoeSpec,
             needs [Samples],
             gives [],
+            model r"$$
+                \hat{f} = \frac{1}{M} \arg\max_{f} \left| \sum_{n} x^{M}[n]\, e^{-j 2\pi f n / f_{s}} \right|, \qquad
+                y[n] = x[n]\, e^{-j 2\pi \hat{f} n / f_{s}},
+                $$
+                the $M$-th power removes the modulation of a constellation with an $M$-fold symmetry
+                (QAM: $M = 4$); the peak of the periodogram is refined between the bins by a
+                golden-section search (refined), else limited to the bin spacing $f_{s} / (M N)$
+                (OptiCommPy fourthPowerFOE).",
             |q, label, _| Ok(Box::new(Foe { p: q, label })),
         ),
         builtin!(
@@ -103,14 +171,39 @@ pub(super) fn blocks() -> Vec<Extension> {
             Bps,
             needs [Samples, Constellation],
             gives [],
+            model r"$$
+                \hat{\varphi}[n] = \arg\min_{\varphi_{b}} \sum_{k=-N}^{N}
+                \left| x[n+k]\, e^{-j\varphi_{b}} - D\!\left(x[n+k]\, e^{-j\varphi_{b}}\right) \right|^{2}, \qquad
+                \varphi_{b} = \frac{b}{B}\, \frac{\pi}{2}, \quad b = 0, \dots, B-1,
+                $$
+                the blind phase search of Pfau, Hoffmann and Noé (2009): the test phase whose
+                derotated samples are nearest to the constellation over the window of $2N+1$ symbols,
+                $D(\cdot)$ the nearest point; the estimate is unwrapped with a period of $\pi/2$ and
+                removed, $y[n] = x[n]\, e^{-j\hat{\varphi}[n]}$. A rotation by a multiple of $\pi/2$
+                remains (frame_sync or differential coding resolves it).",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
             Receiver, per_polarization "viterbi", "Viterbi–Viterbi phase estimation and correction.", Viterbi, needs [Samples], gives [],
+            model r"$$
+                \hat{\theta}[n] = \frac{1}{M} \arg \sum_{k=-N/2}^{N/2} x^{M}[n+k], \qquad
+                y[n] = x[n]\, e^{-j\left(\hat{\theta}[n] + \pi/M\right)},
+                $$
+                the Viterbi–Viterbi estimate over a centred window of $N$ symbols, unwrapped with a
+                period of $2\pi/M$, $\pi/M$ the reference phase of QPSK and square QAM (whose $M$-th
+                moment is negative). A rotation by a multiple of $2\pi/M$ remains.",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(
             Receiver, per_polarization "ddpll", "Decision-directed phase-locked loop.", Ddpll, needs [Samples, Constellation], gives [],
+            model r"A decision-directed phase-locked loop (OptiCommPy ddpll): the derotated sample
+                $y[n] = x[n]\, e^{-j\hat{\theta}[n]}$ and its decision $\hat{s}[n]$ give the error
+                $$
+                e[n] = \Im\!\left(y[n]\, \hat{s}^{*}[n]\right),
+                $$
+                filtered by the proportional-integral loop filter of time constants $\tau_{1}$,
+                $\tau_{2}$ (discretised by the bilinear transform at the symbol rate) and integrated
+                by a VCO of gain $K_{v}$ into the next phase $\hat{\theta}[n+1]$.",
             |q, _, _| Ok(Box::new(q)),
         ),
         builtin!(

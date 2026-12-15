@@ -2349,8 +2349,8 @@ one layer down, instead of written again (`docs/ARCHITECTURE.md`, placement).
 - `const ALL: [Role; 10] = [ Role::Source, Role::Coding, Role::Waveform, Role::WirelessChannel, Role::OpticalChannel, Role::Hardware, Role::Receiver, Role::Anal…` — Every role, in the order of a link.
 - `fn Role::name(self) -> &'static str` — The name of the role in the JSON description of a block (`wireless_channel`…).
 - `fn Role::title(self) -> &'static str` — The title of the role in the documentation.
-- `fn BlockInfo::describe(&self) -> String` — The block as text (name, summary, ports, one line per parameter).
-- `fn BlockInfo::to_json(&self) -> Json` — The block as JSON: name, summary, ports and the JSON Schema of every parameter.
+- `fn BlockInfo::describe(&self) -> String` — The block as text (name, summary, model, ports, one line per parameter).
+- `fn BlockInfo::to_json(&self) -> Json` — The block as JSON: name, summary, model, ports and the JSON Schema of every
 - `struct Extension` — A block of the registry, added by [`register`] for the blocks of another crate.
 - `fn register(ext: Extension) -> Result<()>` — Add a block to the registry: it is listed by [`registry`], built by [`build`],
 - `fn registry() -> Vec<BlockInfo>` — Every block of the registry, in the order of a link: the blocks of this crate, then

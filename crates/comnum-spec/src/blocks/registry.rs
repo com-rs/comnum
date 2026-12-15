@@ -19,23 +19,25 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 /// parameters, declared with [`block_params!`](crate::block_params), and its ports.
 ///
 /// ```text
-/// block_info!([start | per_polarization] NAME, SUMMARY, PARAMS, needs [FACT, …], gives [FACT, …] [, role ROLE])
+/// block_info!([start | per_polarization] NAME, SUMMARY, PARAMS, needs [FACT, …], gives [FACT, …] [, model MODEL] [, role ROLE])
 /// ```
 ///
 /// `start` marks a block that starts a link (it draws or reads the transmitted signal),
 /// `per_polarization` a block written for one polarisation, applied to each
 /// polarisation of a dual-polarisation channel with its own symbols; the facts are
-/// variants of [`Fact`](crate::blocks::Fact), the role a variant of
-/// [`Role`](crate::blocks::Role) ([`Role::Other`](crate::blocks::Role::Other) when it is
-/// left out). See [`register`](crate::blocks::register)
-/// for a block of another crate.
+/// variants of [`Fact`](crate::blocks::Fact), the model the text of
+/// [`BlockInfo::model`](crate::blocks::BlockInfo::model) (empty when it is left out), the
+/// role a variant of [`Role`](crate::blocks::Role)
+/// ([`Role::Other`](crate::blocks::Role::Other) when it is left out). See
+/// [`register`](crate::blocks::register) for a block of another crate.
 #[macro_export]
 macro_rules! block_info {
     (@info $starts:expr, $per_pol:expr, $name:expr, $summary:expr, $params:ty,
-        needs [$($n:ident),* $(,)?], gives [$($g:ident),* $(,)?] $(, role $role:ident)? $(,)?) => {
+        needs [$($n:ident),* $(,)?], gives [$($g:ident),* $(,)?] $(, model $model:expr)? $(, role $role:ident)? $(,)?) => {
         $crate::blocks::BlockInfo {
             name: $name,
             summary: $summary,
+            model: $crate::block_info!(@model $($model)?),
             params: <$params as $crate::blocks::Params>::params(),
             needs: &[$($crate::blocks::Fact::$n),*],
             gives: &[$($crate::blocks::Fact::$g),*],
@@ -44,6 +46,8 @@ macro_rules! block_info {
             role: $crate::block_info!(@role $($role)?),
         }
     };
+    (@model) => { "" };
+    (@model $model:expr) => { $model };
     (@role) => { $crate::blocks::Role::Other };
     (@role $role:ident) => { $crate::blocks::Role::$role };
     (start $($rest:tt)+) => { $crate::block_info!(@info true, false, $($rest)+) };
@@ -52,15 +56,17 @@ macro_rules! block_info {
 }
 
 /// A block of this crate as an [`Extension`]: its [`Role`], the arguments of
-/// [`block_info!`](crate::block_info), then its builder
-/// `|params, label, ctx| -> Result<Box<dyn Block>>`, which receives the parameters
-/// parsed with their `block_params!` declaration (the name of the block in the errors).
+/// [`block_info!`](crate::block_info) (the model, `model MODEL,` after the ports, is
+/// optional), then its builder `|params, label, ctx| -> Result<Box<dyn Block>>`, which
+/// receives the parameters parsed with their `block_params!` declaration (the name of
+/// the block in the errors).
 macro_rules! builtin {
     ($role:ident, $($flag:ident)? $name:literal, $summary:expr, $params:ty,
         needs [$($n:ident),* $(,)?], gives [$($g:ident),* $(,)?],
+        $(model $model:expr,)?
         |$q:pat_param, $label:pat_param, $ctx:pat_param| $body:expr $(,)?) => {
         $crate::blocks::Extension {
-            info: block_info!($($flag)? $name, $summary, $params, needs [$($n),*], gives [$($g),*], role $role),
+            info: block_info!($($flag)? $name, $summary, $params, needs [$($n),*], gives [$($g),*] $(, model $model)?, role $role),
             build: |p, label, ctx| {
                 let build = |$q: $params,
                              $label: String,
@@ -77,8 +83,14 @@ macro_rules! builtin {
 pub struct BlockInfo {
     /// The type of the block.
     pub name: &'static str,
-    /// What it does.
+    /// What it does, in one line.
     pub summary: &'static str,
+    /// The model it applies, for the documentation: the equation and its symbols, as
+    /// text with LaTeX between `$…$` (inline) and `$$…$$` (displayed, the delimiters on
+    /// their own lines), paragraphs separated by an empty line; the leading spaces of
+    /// every line are ignored. Empty when the block has no model worth an equation (a
+    /// source, a measurement).
+    pub model: &'static str,
     /// Its parameters.
     pub params: Vec<ParamInfo>,
     /// The facts of the frame it reads.
@@ -170,12 +182,15 @@ impl Role {
 }
 
 impl BlockInfo {
-    /// The block as text (name, summary, ports, one line per parameter).
+    /// The block as text (name, summary, model, ports, one line per parameter).
     pub fn describe(&self) -> String {
         let names = |f: &[Fact]| {
             if f.is_empty() { "nothing".to_string() } else { f.iter().map(|f| f.name()).collect::<Vec<_>>().join(", ") }
         };
         let mut s = format!("{}\n    {}\n", self.name, self.summary);
+        for line in self.model.lines() {
+            let _ = writeln!(s, "    {}", line.trim());
+        }
         let start = if self.starts { "starts a link; " } else { "" };
         let _ = writeln!(s, "    [{start}needs: {}; gives: {}]", names(self.needs), names(self.gives));
         for p in &self.params {
@@ -184,12 +199,14 @@ impl BlockInfo {
         s
     }
 
-    /// The block as JSON: name, summary, ports and the JSON Schema of every parameter.
+    /// The block as JSON: name, summary, model, ports and the JSON Schema of every
+    /// parameter.
     pub fn to_json(&self) -> Json {
         let params: Map<String, Json> = self.params.iter().map(|p| (p.name.to_string(), p.json_schema())).collect();
         serde_json::json!({
             "name": self.name,
             "summary": self.summary,
+            "model": self.model,
             "starts": self.starts,
             "per_polarization": self.per_polarization,
             "role": self.role.name(),
