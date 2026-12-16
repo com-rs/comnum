@@ -11,7 +11,9 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 /// The quantile of order `p` of a sample: the linear interpolation between the order
-/// statistics of definition 7 of Hyndman and Fan ([1]_), the default of `numpy.quantile`,
+/// statistics, the default of `numpy.quantile`.
+///
+/// It is definition 7 of Hyndman and Fan ([1]_),
 ///
 /// .. math::
 ///
@@ -136,9 +138,11 @@ impl PyLine {
     }
 }
 
-/// The eigenvalues of a square complex matrix, in no particular order: the Householder
-/// reduction to the Hessenberg form, then the shifted QR iteration (Wilkinson shift)
-/// ([1]_, Secs. 7.4–7.5), as `numpy.linalg.eigvals`.
+/// The eigenvalues of a square complex matrix, in no particular order, as
+/// `numpy.linalg.eigvals`.
+///
+/// The Householder reduction to the Hessenberg form, then the shifted QR iteration
+/// (Wilkinson shift), [1]_, Secs. 7.4–7.5.
 ///
 /// Args:
 ///     a (array_like): the matrix, `(n, n)`.
@@ -166,10 +170,11 @@ fn eigenvalues<'py>(py: Python<'py>, a: &Bound<'py, PyAny>) -> PyResult<CArr<'py
     Ok(carr(py, v))
 }
 
-/// The roots of a polynomial of complex coefficients, **lowest power first**
-/// (the order of `numpy.polynomial`, the reverse of `numpy.roots`): the eigenvalues of
-/// its companion matrix ([1]_), as many as the degree once the vanishing leading
-/// coefficients are dropped.
+/// The roots of a polynomial of complex coefficients, **lowest power first** (the order
+/// of `numpy.polynomial`, the reverse of `numpy.roots`).
+///
+/// They are the eigenvalues of its companion matrix ([1]_), as many as the degree once
+/// the vanishing leading coefficients are dropped.
 ///
 /// Args:
 ///     c (array_like): the coefficients :math:`c_0, c_1, \dots, c_n` of

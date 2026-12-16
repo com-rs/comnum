@@ -187,7 +187,9 @@ fn coherence<'py>(
 }
 
 /// A cosine-sum window by name: rectangular, Hann, Hamming, Blackman, Blackman–Harris or
-/// flat top, with the coefficients of Harris ([1]_, Table 1) and of SciPy,
+/// flat top.
+///
+/// The coefficients are those of Harris ([1]_, Table 1) and of SciPy,
 ///
 /// .. math::
 ///

@@ -109,9 +109,11 @@ impl PyRoc {
 }
 
 /// The probability of detection of a mean shift in Gaussian noise at a false alarm rate,
-/// :math:`P_{\mathrm{D}} = Q(Q^{-1}(P_{\mathrm{FA}}) - d)` ([1]_, eq. (3.10)), with the
-/// deflection :math:`d` the shift in standard deviations (:math:`d^2 = N\,\mathrm{SNR}`
-/// for a known signal of :math:`N` samples in white noise).
+/// :math:`P_{\mathrm{D}} = Q(Q^{-1}(P_{\mathrm{FA}}) - d)`.
+///
+/// The deflection :math:`d` is the shift in standard deviations ([1]_, eq. (3.10));
+/// :math:`d^2 = N\,\mathrm{SNR}` for a known signal of :math:`N` samples in white
+/// noise.
 ///
 /// Args:
 ///     pfa (float): the probability of false alarm.
