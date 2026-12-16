@@ -8,6 +8,31 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `comnum_math::linalg::eigenvalues`: the eigenvalues of a general complex matrix, by the
+  Householder reduction to the Hessenberg form and the shifted QR iteration (Wilkinson
+  shift, exceptional shift), Golub & Van Loan 2013, Secs. 7.4–7.5.
+- `comnum_math::polynomial`: `evaluate` (Horner, complex coefficients) and
+  `complex_roots`, the eigenvalues of the companion matrix (the method of `numpy.roots`,
+  Edelman & Murakami 1995), coefficients lowest power first; the real Durand–Kerner
+  `roots` of the Bessel filter is unchanged.
+- `comnum_math::stats`: `quantile` and `quantiles` (Hyndman & Fan 1996, definition 7,
+  NumPy's default) and `Line`, the least-squares line of a set of points.
+- `comnum_dsp::window`: `cosine_sum`, the `Window` enum (rectangular, Hann, Hamming,
+  Blackman, Blackman–Harris, flat top) with its periodic and symmetric forms and its
+  names, `coherent_gain` and `enbw_bins` (Harris 1978, Table 1).
+- `comnum_dsp::spectrum`: the options of Welch's method, `Welch` (window taps, hop,
+  `Detrend` none/mean/linear, `Sides` two/one), the cross-spectral density `csd` and the
+  magnitude-squared coherence `coherence` (Carter 1987).
+- `comnum_metrics::detection`: the ROC curve of the scores of a detector (`Roc`: the
+  probability of detection at a false alarm rate, the threshold, the area) and
+  `theory_pd`, $Q(Q^{-1}(P_{FA}) - d)$ for a Gaussian mean shift (Kay 1998, Ch. 3).
+- `comnum_hardware::optical::Photodiode::of_nep`: the photodiode of a data sheet, its
+  load set by its noise-equivalent power, $R_{L} = 4kT/(R\,\mathrm{NEP})^{2}$.
+- Python: `welch(x, fs=, window=, n=, hop=, detrend=, sides=)` (a window name or its
+  taps), `csd`, `coherence`, `cosine_window`, `cosine_sum`, `coherent_gain`, `enbw_bins`,
+  `quantile`, `quantiles`, `Line`, `eigenvalues`, `roots` (lowest power first, complex),
+  `polyval`, `Roc`, `theory_pd` and `Photodiode.of_nep`; the same values as SciPy and
+  NumPy to $10^{-15}$ (`tests/oracle/test_scipy_welch.py`, `tests/test_numerics.py`).
 - The blocks of the registry state their model: `BlockInfo::model`, the equation a
   block applies and its symbols (LaTeX), given with `model` in `builtin!` and
   `block_info!`, printed by `comnum blocks`, exported as `model` by `comnum.spec_blocks()`
@@ -722,6 +747,12 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Breaking:** `comnum_dsp::spectrum::welch(x, fs, nfft, window, hop)` becomes
+  `welch(x, fs, &Welch)`; the window now sets the length of the segments. `psd` and
+  `periodogram` keep their signatures and their values, bit for bit. Migration:
+  `welch(x, fs, nfft, Some(&w), hop)` → `welch(x, fs, &Welch { window: w.to_vec(), hop,
+  ..Welch::new(Window::Rectangular, nfft) })`; the validation tests of Ding 2004 and
+  Saul 2004 keep their taps and their numbers.
 - The tutorials *Raman amplification: one pump, then eight* (`optical/plot_13`) and
   *The split-step Fourier method, against exact solutions and OptiCommPy*
   (`optical/plot_09`) are rewritten in one order: the scenario (with its link diagram),

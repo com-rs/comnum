@@ -6,11 +6,18 @@ not edit.
 
 from comnum import (
     Results,
+    Roc,
     Trace,
     aclr_db,
     ber,
     ber_to_q_db,
+    coherence,
+    coherent_gain,
     compare,
+    cosine_sum,
+    cosine_window,
+    csd,
+    enbw_bins,
     evm,
     eye_openings,
     fast_ber_calc,
@@ -24,15 +31,23 @@ from comnum import (
     posterior_rates,
     psd,
     snr_db,
+    welch,
 )
 
 __all__ = [
     "Results",
+    "Roc",
     "Trace",
     "aclr_db",
     "ber",
     "ber_to_q_db",
+    "coherence",
+    "coherent_gain",
     "compare",
+    "cosine_sum",
+    "cosine_window",
+    "csd",
+    "enbw_bins",
     "evm",
     "eye_openings",
     "fast_ber_calc",
@@ -46,4 +61,5 @@ __all__ = [
     "posterior_rates",
     "psd",
     "snr_db",
+    "welch",
 ]

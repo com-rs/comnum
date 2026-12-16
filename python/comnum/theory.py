@@ -99,6 +99,9 @@ from comnum import (
     theory_papr_ccdf as papr_ccdf,
 )
 from comnum import (
+    theory_pd as pd,
+)
+from comnum import (
     theory_phase_pdf as phase_pdf,
 )
 from comnum import (
@@ -167,6 +170,7 @@ __all__ = [
     "outage_capacity",
     "outage_probability",
     "papr_ccdf",
+    "pd",
     "phase_pdf",
     "quantization_mse",
     "rs_ber",

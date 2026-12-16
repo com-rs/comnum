@@ -19,8 +19,8 @@
 //! | [`equalizer`] | the adaptive `n×n` butterfly equaliser (CMA, RDE, NLMS, DD-LMS) |
 //! | [`cyclo`] | cyclic autocorrelation and blind symbol-rate estimation (cyclostationarity) |
 //! | [`compensation`] | chromatic-dispersion compensation, digital back-propagation, digital predistortion |
-//! | [`spectrum`] | spectral estimation: Welch's method, averaged periodogram |
-//! | [`window`] | Hann and Dolph–Chebyshev windows |
+//! | [`spectrum`] | spectral estimation: Welch's method with its options, the cross-spectral density and the coherence, the averaged periodogram |
+//! | [`window`] | the sums of cosines (Hann, Hamming, Blackman, Blackman–Harris, flat top) and the Dolph–Chebyshev window, their coherent gain and noise bandwidth |
 //!
 //! # Examples
 //! ```

@@ -31,8 +31,8 @@
 
 use comnum::C64;
 use comnum::core::rng::Rng;
-use comnum::dsp::spectrum::welch;
-use comnum::dsp::window::chebyshev;
+use comnum::dsp::spectrum::{Welch, welch};
+use comnum::dsp::window::{Window, chebyshev};
 use comnum::hardware::amplifier::Rapp;
 use comnum::mapping::constellation::Constellation;
 use comnum::metrics::errors::ber;
@@ -85,7 +85,8 @@ fn transmit(c: &Constellation, bits: &[u8], reduction: &dyn PaprReduction, ampli
 
 /// The PSD at $f/f_{s}$ = `F_READ` in dB below the in-band density ($|f| < 0.4 f_{s}$).
 fn psd_dbc(z: &[C64]) -> f64 {
-    let (f, p) = welch(z, 2.0, NFFT, Some(&chebyshev(NFFT, 120.0)), NFFT / 2).unwrap();
+    let options = Welch { window: chebyshev(NFFT, 120.0), hop: NFFT / 2, ..Welch::new(Window::Rectangular, NFFT) };
+    let (f, p) = welch(z, 2.0, &options).unwrap();
     let (mut sum, mut n) = (0.0, 0);
     for (fi, pi) in f.iter().zip(&p) {
         if fi.abs() < 0.4 {

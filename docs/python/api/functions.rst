@@ -48,6 +48,23 @@ convention (:math:`10 \log_{10}`).
    bessel_j0
    entropy
 
+Numerics
+~~~~~~~~
+
+Numerical methods without communication meaning: the quantiles of a sample (Hyndman and
+Fan 1996, definition 7), the least-squares line, the eigenvalues of a matrix and the
+roots of a polynomial (lowest power first).
+
+.. autosummary::
+   :toctree: generated
+
+   quantile
+   quantiles
+   Line
+   eigenvalues
+   roots
+   polyval
+
 Sources
 ~~~~~~~
 
@@ -653,6 +670,18 @@ Estimates from received and transmitted sequences.
    information_rates
    posterior_rates
 
+Detection
+~~~~~~~~~
+
+The ROC curve of a detector from its scores and the closed form of a mean shift in
+Gaussian noise (Kay 1998, Vol. II, Ch. 3).
+
+.. autosummary::
+   :toctree: generated
+
+   Roc
+   theory_pd
+
 Spectrum
 ~~~~~~~~
 
@@ -661,6 +690,13 @@ Spectrum
 
    psd
    periodogram
+   welch
+   csd
+   coherence
+   cosine_window
+   cosine_sum
+   coherent_gain
+   enbw_bins
    aclr_db
 
 Results and plots

@@ -21,6 +21,8 @@
 //! - [`delay_interferometer`]: the Mach–Zehnder delay interferometer of differential
 //!   detection, `E_± = (E(t) ± E(t - τ))/2`; with [`balanced_photodiode`] its output is
 //!   `R Re{E(t) E*(t - τ)}`, the DPSK receiver;
+//!   [`Photodiode::ideal`] keeps `R|E|²` only; [`Photodiode::of_nep`] sets the load of a
+//!   data sheet's noise-equivalent power, `4kT/R_L = (R·NEP)²`;
 //! - [`hybrid_2x4`]: the 90° optical hybrid of OptiCommPy (`opticalHybrid2x4`);
 //! - [`coherent_receiver`]: hybrid and two balanced photodiode pairs; with ideal
 //!   photodiodes its output is exactly `R E_s E_LO*`;
@@ -326,6 +328,45 @@ impl Default for Photodiode {
 }
 
 impl Photodiode {
+    /// The photodiode of a data sheet: its responsivity `responsivity` (A/W), its
+    /// noise-equivalent power `nep_w_per_sqrt_hz` (W/√Hz) and its bandwidth
+    /// `bandwidth_hz` (Hz), with shot noise and no dark current. The NEP is the optical
+    /// power per root hertz whose photocurrent equals the thermal noise, so the load is
+    /// $R_{L} = 4 k T / (R\, \mathrm{NEP})^{2}$ and the thermal noise of the photocurrent
+    /// $(R\, \mathrm{NEP})^{2} B$; the other fields are the defaults.
+    ///
+    /// A balanced pair whose difference has the NEP of a data sheet is two photodiodes
+    /// of $\mathrm{NEP}/\sqrt{2}$ each.
+    ///
+    /// # Errors
+    /// [`comnum_core::Error::Config`] unless the three values are finite and positive.
+    ///
+    /// # Examples
+    /// ```
+    /// use comnum_hardware::optical::{thermal_noise_variance, Photodiode};
+    /// let pd = Photodiode::of_nep(0.9, 2.5e-12, 100e6)?;     // 2.5 pW/√Hz
+    /// let s2 = thermal_noise_variance(pd.temperature_k, pd.load_ohm, pd.bandwidth_hz);
+    /// assert!((s2 / (0.9f64 * 2.5e-12).powi(2) / 100e6 - 1.0).abs() < 1e-12);
+    /// assert_eq!(pd.dark_current_a, 0.0);
+    /// # Ok::<(), comnum_core::Error>(())
+    /// ```
+    pub fn of_nep(responsivity: f64, nep_w_per_sqrt_hz: f64, bandwidth_hz: f64) -> Result<Photodiode> {
+        for (name, v) in
+            [("responsivity", responsivity), ("nep_w_per_sqrt_hz", nep_w_per_sqrt_hz), ("bandwidth_hz", bandwidth_hz)]
+        {
+            ensure(v.is_finite() && v > 0.0, || format!("{name} must be finite and positive, got {v}"))?;
+        }
+        let temperature_k = Photodiode::default().temperature_k;
+        let current = responsivity * nep_w_per_sqrt_hz;
+        Ok(Photodiode {
+            responsivity,
+            dark_current_a: 0.0,
+            load_ohm: 4.0 * BOLTZMANN * temperature_k / (current * current),
+            bandwidth_hz,
+            ..Photodiode::default()
+        })
+    }
+
     /// An ideal photodiode of unit responsivity.
     pub fn ideal() -> Photodiode {
         Photodiode { ideal: true, ..Photodiode::default() }
@@ -691,5 +732,16 @@ mod tests {
         }
         let slow = Signal::from_stream(vec![C64::new(0.1, 0.0); 256], Hertz(fs / 2.0)).unwrap();
         assert!(coherent_receiver_signal(&x, &slow, &pd, &mut a).is_err());
+    }
+
+    #[test]
+    fn a_photodiode_of_nep_has_the_thermal_noise_of_its_nep_and_checks_it() {
+        let pd = Photodiode::of_nep(1.0, 2.5e-12, 100e6).unwrap();
+        // 4kT / (R NEP)² at 298.15 K: 2.634 kΩ
+        assert!((pd.load_ohm / (4.0 * BOLTZMANN * 298.15 / 6.25e-24) - 1.0).abs() < 1e-12);
+        assert!(pd.shot_noise && pd.thermal_noise && !pd.ideal);
+        for bad in [(0.0, 1e-12, 1e8), (1.0, -1e-12, 1e8), (1.0, 1e-12, f64::INFINITY)] {
+            assert!(matches!(Photodiode::of_nep(bad.0, bad.1, bad.2), Err(comnum_core::Error::Config(_))));
+        }
     }
 }

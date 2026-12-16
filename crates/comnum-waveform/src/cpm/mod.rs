@@ -564,8 +564,12 @@ mod tests {
     /// samples sampled at `sps` per symbol ([`comnum_dsp::spectrum::welch`]): frequencies
     /// `fT` (centred) and the density per unit `fT`, normalised to a unit total power.
     pub(super) fn welch(x: &[C64], sps: usize, nfft: usize) -> (Vec<f64>, Vec<f64>) {
-        let hann = comnum_dsp::window::hann(nfft);
-        let (f, d) = comnum_dsp::spectrum::welch(x, sps as f64, nfft, Some(&hann), nfft).unwrap();
+        let options = comnum_dsp::spectrum::Welch {
+            window: comnum_dsp::window::hann(nfft),
+            hop: nfft,
+            ..comnum_dsp::spectrum::Welch::new(comnum_dsp::window::Window::Rectangular, nfft)
+        };
+        let (f, d) = comnum_dsp::spectrum::welch(x, sps as f64, &options).unwrap();
         let total: f64 = d.iter().sum::<f64>() * (f[1] - f[0]);
         (f, d.into_iter().map(|v| v / total).collect())
     }

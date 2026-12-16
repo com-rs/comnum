@@ -477,6 +477,32 @@ wrapper_methods! {
         })
     }
 
+    /// The photodiode of a data sheet: its load resistance set by the noise-equivalent
+    /// power, :math:`R_L = 4 k_B T / (R\,\mathrm{NEP})^2`, so that its thermal noise over
+    /// the bandwidth is :math:`(R\,\mathrm{NEP})^2 B`; no dark current, no avalanche
+    /// gain, at 25 °C.
+    ///
+    /// Args:
+    ///     responsivity (float): responsivity :math:`R` (A/W).
+    ///     nep_w_per_sqrt_hz (float): the noise-equivalent power (W/√Hz).
+    ///     bandwidth_hz (float): electrical bandwidth :math:`B` (Hz).
+    ///
+    /// Returns:
+    ///     Photodiode: the photodiode.
+    ///
+    /// Raises:
+    ///     ValueError: unless the three values are finite and positive.
+    ///
+    /// Examples:
+    ///     >>> import comnum
+    ///     >>> pd = comnum.Photodiode.of_nep(0.9, 2.5e-12, 100e6)
+    ///     >>> pd.dark_current_a
+    ///     0.0
+    #[staticmethod]
+    fn of_nep(responsivity: f64, nep_w_per_sqrt_hz: f64, bandwidth_hz: f64) -> PyResult<Self> {
+        Ok(PyPhotodiode { inner: Photodiode::of_nep(responsivity, nep_w_per_sqrt_hz, bandwidth_hz).py()? })
+    }
+
     /// str: The filter, `"rect"` or `"gauss"` (read and write; a name is checked when
     /// it is assigned).
     #[getter]

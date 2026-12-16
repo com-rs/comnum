@@ -10,12 +10,13 @@
 //! |---|---|
 //! | [`fft`] | cached FFT plans with the NumPy conventions, `fftfreq` |
 //! | [`geometry`] | vectors of the three-dimensional space: scalar product, norm, direction |
-//! | [`linalg`] | QR, Cholesky, Hermitian systems and the SVD of small complex matrices |
+//! | [`linalg`] | QR, Cholesky, Hermitian systems, the SVD and the eigenvalues of small complex matrices |
+//! | [`polynomial`] | the value and the roots of a polynomial with complex coefficients |
 //! | [`nearest`] | [`nearest::Slicer`], the nearest point of a finite set |
 //! | [`special`] | special functions: the error function, the Gaussian tail, Fresnel, Bessel, gamma, the exponential integral |
 //! | [`quadrature`] | Simpson's rule, the Gauss–Hermite and Gauss–Legendre rules |
 //! | [`log_domain`] | `ln(1 + e^x)`, `max*` and the log-sum-exp without overflow |
-//! | [`stats`] | the moments of order two and four of a complex sequence, the normalised correlation of two |
+//! | [`stats`] | the moments of order two and four of a complex sequence, the normalised correlation of two, the quantiles of a sample and its least-squares line |
 //! | [`nlse`] | the symmetric split-step Fourier solvers of the scalar NLSE and of the Manakov equation |
 //! | [`gf2`] | polynomials and matrices over GF(2) |
 //! | [`gf2m`] | the Galois fields $\mathrm{GF}(2^{m})$ of the BCH and Reed–Solomon codes |

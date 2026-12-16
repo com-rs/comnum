@@ -1,0 +1,128 @@
+{
+ "data": {
+  "coherence": {
+   "freqs": {
+    "__npz__": "data.coherence.freqs"
+   },
+   "values": {
+    "__npz__": "data.coherence.values"
+   }
+  },
+  "csd": {
+   "freqs": {
+    "__npz__": "data.csd.freqs"
+   },
+   "values": {
+    "__npz__": "data.csd.values"
+   }
+  },
+  "signals": {
+   "x": {
+    "__npz__": "data.signals.x"
+   },
+   "y": {
+    "__npz__": "data.signals.y"
+   },
+   "z": {
+    "__npz__": "data.signals.z"
+   }
+  },
+  "welch": {
+   "one_blackman": {
+    "freqs": {
+     "__npz__": "data.welch.one_blackman.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.one_blackman.values"
+    }
+   },
+   "one_blackmanharris": {
+    "freqs": {
+     "__npz__": "data.welch.one_blackmanharris.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.one_blackmanharris.values"
+    }
+   },
+   "one_flattop": {
+    "freqs": {
+     "__npz__": "data.welch.one_flattop.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.one_flattop.values"
+    }
+   },
+   "one_hamming": {
+    "freqs": {
+     "__npz__": "data.welch.one_hamming.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.one_hamming.values"
+    }
+   },
+   "one_hann": {
+    "freqs": {
+     "__npz__": "data.welch.one_hann.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.one_hann.values"
+    }
+   },
+   "one_rectangular": {
+    "freqs": {
+     "__npz__": "data.welch.one_rectangular.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.one_rectangular.values"
+    }
+   },
+   "two_hop_64_flattop_linear": {
+    "freqs": {
+     "__npz__": "data.welch.two_hop_64_flattop_linear.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.two_hop_64_flattop_linear.values"
+    }
+   },
+   "two_linear": {
+    "freqs": {
+     "__npz__": "data.welch.two_linear.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.two_linear.values"
+    }
+   },
+   "two_mean": {
+    "freqs": {
+     "__npz__": "data.welch.two_mean.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.two_mean.values"
+    }
+   },
+   "two_none": {
+    "freqs": {
+     "__npz__": "data.welch.two_none.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.two_none.values"
+    }
+   },
+   "two_taps_hamming_200": {
+    "freqs": {
+     "__npz__": "data.welch.two_taps_hamming_200.freqs"
+    },
+    "values": {
+     "__npz__": "data.welch.two_taps_hamming_200.values"
+    }
+   }
+  }
+ },
+ "name": "scipy_welch",
+ "npz": "scipy_welch.npz",
+ "numpy": "2.5.4",
+ "python": "3.12.15",
+ "recorded": "2026-12-16",
+ "tool": "SciPy",
+ "version": "1.18.1"
+}

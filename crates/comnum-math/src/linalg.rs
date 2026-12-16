@@ -1,11 +1,12 @@
-//! Dense complex linear algebra for the small matrices of MIMO processing.
+//! Dense complex linear algebra for the small matrices of MIMO and array processing.
 //!
-//! The matrices of a MIMO link are a few antennas wide, so the routines here favour
+//! The matrices of a MIMO link or of an array are a few antennas wide, so the routines here favour
 //! simplicity and accuracy over asymptotic speed: modified Gram–Schmidt with
 //! re-orthogonalisation for the QR decomposition, Cholesky for Hermitian positive
 //! definite systems, and the one-sided Jacobi method (Hestenes) for the singular value
-//! decomposition, which is accurate to the relative precision of the singular values.
-//! Matrices are `ndarray::Array2<C64>` ([`CMat`]).
+//! decomposition, which is accurate to the relative precision of the singular values,
+//! and the shifted QR iteration on the Hessenberg form for the eigenvalues of a general
+//! matrix. Matrices are `ndarray::Array2<C64>` ([`CMat`]).
 //!
 //! # Model
 //!
@@ -18,6 +19,12 @@
 //! - [`solve_tridiagonal`]: a tridiagonal system by the Thomas algorithm;
 //! - [`lstsq`], [`nnls`], [`nnls_minimax`]: small real least-squares problems, with
 //!   non-negative unknowns and in the minimax sense (the fits of the Raman pump design).
+//! - [`eigenvalues`]: the eigenvalues of a general square matrix, $A = Q T Q^{H}$ with $T$
+//!   upper triangular (the Schur form, whose diagonal they are), by the Householder
+//!   reduction to the Hessenberg form $H = Q_{0}^{H} A Q_{0}$, then the iteration
+//!   $H - \mu I = Q R$, $H \leftarrow R Q + \mu I$ (Givens rotations, the Wilkinson shift,
+//!   an exceptional shift every 10 iterations), which deflates one eigenvalue at the
+//!   bottom of $H$ at a time.
 //!
 //! # Examples
 //! ```
@@ -38,7 +45,7 @@
 //! # References
 //!
 //! 1. G. H. Golub and C. F. Van Loan, *Matrix Computations*, 4th ed., Johns Hopkins
-//!    University Press, 2013 (Sec. 5.2, 4.2, 8.6).
+//!    University Press, 2013 (Sec. 5.2, 4.2, 8.6; 7.4–7.5 for the eigenvalues).
 
 use crate::{C64, SCALE_FLOOR};
 use comnum_core::{Error, Result};
@@ -485,6 +492,150 @@ pub fn lstsq(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>> {
     real_lstsq(&refs, b).ok_or_else(|| Error::Numerical("lstsq: singular normal equations".into()))
 }
 
+/// The iterations allowed per eigenvalue before [`eigenvalues`] gives up.
+const QR_ITERATIONS_PER_EIGENVALUE: usize = 60;
+
+/// The eigenvalues of the square matrix `a`, in the order of their deflation (see the
+/// module): sort them when an order matters.
+///
+/// # Errors
+/// [`Error::Shape`] for a matrix that is not square, [`Error::Numerical`] for a
+/// non-finite entry or an iteration that does not converge.
+///
+/// # Examples
+/// ```
+/// use comnum_math::linalg::eigenvalues;
+/// use comnum_math::C64;
+/// use ndarray::array;
+/// // the rotation by 0.3 rad has the eigenvalues e^{±0.3j}
+/// let (c, s) = (C64::new(0.3f64.cos(), 0.0), C64::new(0.3f64.sin(), 0.0));
+/// let mut v = eigenvalues(&array![[c, -s], [s, c]].view())?;
+/// v.sort_by(|a, b| a.im.total_cmp(&b.im));
+/// assert!((v[0] - C64::from_polar(1.0, -0.3)).norm() < 1e-12);
+/// assert!((v[1] - C64::from_polar(1.0, 0.3)).norm() < 1e-12);
+/// # Ok::<(), comnum_core::Error>(())
+/// ```
+pub fn eigenvalues(a: &ArrayView2<'_, C64>) -> Result<Vec<C64>> {
+    let n = a.nrows();
+    comnum_core::ensure_shape(a.ncols() == n, || format!("the eigenvalues of a {n}×{} matrix", a.ncols()))?;
+    if a.iter().any(|z| !z.is_finite()) {
+        return Err(Error::Numerical("the eigenvalues of a matrix with a non-finite entry".into()));
+    }
+    let mut h = a.to_owned();
+    hessenberg(&mut h);
+    hessenberg_eigenvalues(h)
+}
+
+/// Reduce `a` to the upper Hessenberg form in place, $A \leftarrow Q^{H} A Q$, by
+/// Householder reflections.
+fn hessenberg(a: &mut CMat) {
+    let n = a.nrows();
+    for k in 0..n.saturating_sub(2) {
+        let norm = (k + 1..n).map(|i| a[[i, k]].norm_sqr()).sum::<f64>().sqrt();
+        if norm == 0.0 {
+            continue;
+        }
+        let x0 = a[[k + 1, k]];
+        let phase = if x0.norm() > 0.0 { x0 / x0.norm() } else { C64::new(1.0, 0.0) };
+        let mut v: Vec<C64> = (k + 1..n).map(|i| a[[i, k]]).collect();
+        v[0] += phase * norm;
+        let scale = 2.0 / v.iter().map(C64::norm_sqr).sum::<f64>();
+        // A ← (I − 2 v v^H / v^H v) A (I − 2 v v^H / v^H v)
+        for j in 0..n {
+            let f = v.iter().enumerate().map(|(i, vi)| vi.conj() * a[[k + 1 + i, j]]).sum::<C64>() * scale;
+            for (i, vi) in v.iter().enumerate() {
+                a[[k + 1 + i, j]] -= vi * f;
+            }
+        }
+        for i in 0..n {
+            let f = v.iter().enumerate().map(|(j, vj)| a[[i, k + 1 + j]] * vj).sum::<C64>() * scale;
+            for (j, vj) in v.iter().enumerate() {
+                a[[i, k + 1 + j]] -= f * vj.conj();
+            }
+        }
+    }
+}
+
+/// Whether the subdiagonal entry $h_{k, k-1}$ is negligible next to its diagonal
+/// neighbours.
+fn negligible(h: &CMat, k: usize) -> bool {
+    let near = h[[k, k]].norm() + h[[k - 1, k - 1]].norm();
+    h[[k, k - 1]].norm() <= f64::EPSILON * if near > 0.0 { near } else { 1.0 }
+}
+
+/// The eigenvalues of the upper Hessenberg matrix `h` by the shifted QR iteration (the
+/// companion matrix of [`crate::polynomial::roots`] is one).
+pub(crate) fn hessenberg_eigenvalues(mut h: CMat) -> Result<Vec<C64>> {
+    let n = h.nrows();
+    let mut values = Vec::with_capacity(n);
+    let mut hi = n;
+    let mut iterations = 0;
+    while hi > 0 {
+        let last = hi - 1;
+        let mut lo = last;
+        while lo > 0 && !negligible(&h, lo) {
+            lo -= 1;
+        }
+        if lo == last {
+            values.push(h[[last, last]]);
+            hi = last;
+            iterations = 0;
+            continue;
+        }
+        iterations += 1;
+        if iterations > QR_ITERATIONS_PER_EIGENVALUE {
+            return Err(Error::Numerical(format!(
+                "the QR iteration does not converge after {QR_ITERATIONS_PER_EIGENVALUE} iterations on an eigenvalue"
+            )));
+        }
+        let mu = if iterations % 10 == 0 {
+            h[[last, last]] + h[[last, last - 1]].norm() * 0.75
+        } else {
+            wilkinson_shift(h[[last - 1, last - 1]], h[[last - 1, last]], h[[last, last - 1]], h[[last, last]])
+        };
+        qr_step(&mut h, lo, last, mu);
+    }
+    Ok(values)
+}
+
+/// The eigenvalue of $\begin{pmatrix} a & b \\ c & d \end{pmatrix}$ nearer $d$.
+fn wilkinson_shift(a: C64, b: C64, c: C64, d: C64) -> C64 {
+    let half = (a - d) * 0.5;
+    let root = (half * half + b * c).sqrt();
+    let (x, y) = ((a + d) * 0.5 + root, (a + d) * 0.5 - root);
+    if (x - d).norm() < (y - d).norm() { x } else { y }
+}
+
+/// One shifted step $H - \mu I = Q R$, $H \leftarrow R Q + \mu I$ on the rows and
+/// columns `lo..=hi` of the Hessenberg matrix `h`.
+fn qr_step(h: &mut CMat, lo: usize, hi: usize, mu: C64) {
+    for k in lo..=hi {
+        h[[k, k]] -= mu;
+    }
+    let mut rotations = Vec::with_capacity(hi - lo);
+    for k in lo..hi {
+        let (a, b) = (h[[k, k]], h[[k + 1, k]]);
+        let r = (a.norm_sqr() + b.norm_sqr()).sqrt();
+        let (c, s) = if r > 0.0 { (a / r, b / r) } else { (C64::new(1.0, 0.0), C64::new(0.0, 0.0)) };
+        for j in k..=hi {
+            let (x, y) = (h[[k, j]], h[[k + 1, j]]);
+            h[[k, j]] = c.conj() * x + s.conj() * y;
+            h[[k + 1, j]] = -s * x + c * y;
+        }
+        rotations.push((c, s));
+    }
+    for (k, (c, s)) in (lo..hi).zip(rotations) {
+        for i in lo..=(k + 2).min(hi) {
+            let (x, y) = (h[[i, k]], h[[i, k + 1]]);
+            h[[i, k]] = x * c + y * s;
+            h[[i, k + 1]] = -x * s.conj() + y * c.conj();
+        }
+    }
+    for k in lo..=hi {
+        h[[k, k]] += mu;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -564,5 +715,46 @@ mod tests {
         let a = x.dot(&y);
         let (_, s, _) = svd(&a.view());
         assert!(s[0] > 1.0 && s[1..].iter().all(|v| *v < 1e-12 * s[0]));
+    }
+
+    fn sorted(mut v: Vec<C64>) -> Vec<C64> {
+        v.sort_by(|a, b| a.re.total_cmp(&b.re).then(a.im.total_cmp(&b.im)));
+        v
+    }
+
+    #[test]
+    fn the_eigenvalues_of_a_similar_matrix_are_those_of_its_diagonal() {
+        // A = S diag(λ) S⁻¹ for a dense S, with two eigenvalues of one modulus
+        let lambda = [C64::new(0.5, 0.2), C64::from_polar(1.0, 1.0), C64::new(-1.5, 0.0), C64::from_polar(1.0, -2.0)];
+        let s =
+            CMat::from_shape_fn((4, 4), |(i, j)| C64::new(1.0 + (i * 3 + j) as f64 * 0.37, ((i + 2 * j) as f64).sin()));
+        let sh = hermitian(&s.view());
+        let s_inv = matmul(&inverse_hpd(&matmul(&sh.view(), &s.view()).view()).unwrap().view(), &sh.view());
+        let d = CMat::from_shape_fn((4, 4), |(i, j)| if i == j { lambda[i] } else { C64::new(0.0, 0.0) });
+        let a = matmul(&matmul(&s.view(), &d.view()).view(), &s_inv.view());
+        let got = sorted(eigenvalues(&a.view()).unwrap());
+        for (g, w) in got.iter().zip(sorted(lambda.to_vec())) {
+            assert!((g - w).norm() < 1e-9, "{got:?}");
+        }
+    }
+
+    #[test]
+    fn the_eigenvalues_of_a_triangular_matrix_are_its_diagonal_and_errors_are_typed() {
+        let c = |re: f64, im: f64| C64::new(re, im);
+        let z = c(0.0, 0.0);
+        let t = ndarray::array![
+            [c(1.0, 0.0), c(2.0, 1.0), c(0.5, 0.0)],
+            [z, c(-2.0, 0.0), c(1.0, 0.0)],
+            [z, z, c(0.0, 3.0)]
+        ];
+        let got = sorted(eigenvalues(&t.view()).unwrap());
+        for (g, w) in got.iter().zip([c(-2.0, 0.0), c(0.0, 3.0), c(1.0, 0.0)]) {
+            assert!((g - w).norm() < 1e-12, "{got:?}");
+        }
+        assert_eq!(eigenvalues(&CMat::zeros((0, 0)).view()).unwrap(), vec![]);
+        assert!(matches!(eigenvalues(&CMat::zeros((2, 3)).view()), Err(Error::Shape(_))));
+        let mut nan = identity(2);
+        nan[[0, 1]] = c(f64::NAN, 0.0);
+        assert!(matches!(eigenvalues(&nan.view()), Err(Error::Numerical(_))));
     }
 }

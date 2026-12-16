@@ -20,7 +20,8 @@
 
 use comnum::dsp::compensation::dpd::MemoryPolynomialDpd;
 use comnum::dsp::filter::{PulseShape, convolve_full, pulse_shape};
-use comnum::dsp::spectrum::welch;
+use comnum::dsp::spectrum::{Welch, welch};
+use comnum::dsp::window::Window;
 use comnum::dsp::window::hann;
 use comnum::hardware::amplifier::MemoryPolynomial;
 use comnum::prelude::*;
@@ -51,7 +52,8 @@ fn three_carriers(n_sym: usize, rms: f64, rng: &mut Rng) -> Vec<C64> {
 /// The regrowth (dB below the peak of the density) between the normalised frequencies
 /// `lo` and `hi` (Nyquist = 1), on both sides.
 fn regrowth_db(y: &[C64], lo: f64, hi: f64) -> f64 {
-    let (f, d) = welch(y, 2.0, 1024, Some(&hann(1024)), 512).unwrap();
+    let options = Welch { window: hann(1024), hop: 512, ..Welch::new(Window::Rectangular, 1024) };
+    let (f, d) = welch(y, 2.0, &options).unwrap();
     let peak = d.iter().copied().fold(0.0, f64::max);
     let band: Vec<f64> = f.iter().zip(&d).filter(|(f, _)| (lo..hi).contains(&f.abs())).map(|(_, d)| *d).collect();
     lin2db(band.iter().sum::<f64>() / band.len() as f64 / peak)
