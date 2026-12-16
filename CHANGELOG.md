@@ -6,6 +6,8 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-16
+
 ### Added
 
 - `comnum_math::linalg::eigenvalues`: the eigenvalues of a general complex matrix, by the
