@@ -140,6 +140,7 @@ Optical channels
    Fiber
    Ssfm
    Edfa
+   Soa
    Manakov
    Pmd
 

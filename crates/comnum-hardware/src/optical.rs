@@ -68,7 +68,9 @@ use std::f64::consts::PI;
 
 pub mod direct_detection;
 pub mod dml;
+pub mod soa;
 pub use dml::DirectlyModulatedLaser;
+pub use soa::Soa;
 
 /// A continuous-wave laser.
 #[derive(Clone, Debug, PartialEq)]

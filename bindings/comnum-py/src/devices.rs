@@ -5,7 +5,7 @@ use crate::rng::PyRng;
 use crate::{CArr, FArr, IntoPy, carr, count, cvec, farr, fvec, py_bool};
 use comnum::channel::awgn as awgn_ch;
 use comnum::dsp::filter::LowPass;
-use comnum::hardware::optical::{self as devices, DirectlyModulatedLaser, Iqm, Laser, Mzm, Photodiode};
+use comnum::hardware::optical::{self as devices, DirectlyModulatedLaser, Iqm, Laser, Mzm, Photodiode, Soa};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -740,6 +740,194 @@ wrapper_methods! {
     }
 }
 
+/// A semiconductor optical amplifier (SOA): the lumped gain dynamics of Agrawal and
+/// Olsson, with the internal loss of Ó Dúill and Barry.
+///
+/// The integrated gain :math:`h(t)` recovers in the carrier lifetime :math:`\tau_c` and is
+/// depleted by the input power :math:`P_{\mathrm{in}} = |E_{\mathrm{in}}|^2` ([1]_, eq. (7);
+/// [2]_, eq. (7); [3]_, eq. (4)):
+///
+/// .. math::
+///
+///     \frac{dh}{dt} = \frac{h_0 - h}{\tau_c} -
+///     \frac{h}{h - a}\left(e^{h - a} - 1\right)\frac{P_{\mathrm{in}}(t)}{\tau_c P_{\mathrm{sat}}},
+///     \qquad
+///     E_{\mathrm{out}} = E_{\mathrm{in}}\exp\left\{\tfrac{1}{2}\left(-a + (1 - j\alpha_H)\,h\right)\right\},
+///
+/// with :math:`a` the internal loss (0: the equation of Agrawal and Olsson, exact whatever
+/// the gain profile) and :math:`G_0 = e^{h_0 - a}` the small-signal gain. The gain
+/// modulates the phase by :math:`-\alpha_H h/2` (the chirp). Integrated by the fourth-order
+/// Runge–Kutta method between the samples from the static gain of the mean input power.
+/// Not modelled: the ASE, the gain spectrum, the intraband effects.
+///
+/// Args:
+///     gain_db (float): small-signal gain :math:`G_0` (dB), net of the internal loss.
+///     p_sat_dbm (float): saturation power :math:`P_{\mathrm{sat}}` (dBm).
+///     carrier_lifetime_s (float): carrier lifetime :math:`\tau_c` (s).
+///     linewidth_enhancement (float): Henry factor :math:`\alpha_H` (0 for no chirp).
+///     internal_loss_db (float): internal loss :math:`a` (dB), 0 for Agrawal and Olsson.
+///
+/// Raises:
+///     ValueError: for an invalid parameter (the message names it), when a method is
+///         called.
+///
+/// References:
+///     .. [1] A. Ghazisaeidi, "Theory of coherent WDM systems using in-line semiconductor
+///        optical amplifiers," *J. Lightwave Technol.* 37(17), 4188–4200, 2019.
+///     .. [2] S. P. Ó Dúill, L. P. Barry, "Improved reduced models for single-pass and
+///        reflective semiconductor optical amplifiers," *Opt. Commun.* 334, 170–173, 2015.
+///     .. [3] H. Hafermann, "Wideband Gaussian noise model of nonlinear distortions from
+///        semiconductor optical amplifiers," *J. Lightwave Technol.* 44(6), 2060–2075, 2026.
+///
+/// Examples:
+///     >>> import comnum, numpy as np
+///     >>> soa = comnum.Soa()   # G0 = 10 dB, Psat = 24 dBm, tau_c = 100 ps, alpha_H = 5
+///     >>> p_out = comnum.dbm2w(24.0)
+///     >>> g = soa.gain_at_output_power(p_out)
+///     >>> round(float(comnum.lin2db(g)), 2)
+///     6.61
+///     >>> y = soa.amplify(np.full(64, np.sqrt(p_out / g)), fs=100e9)
+///     >>> round(float(abs(y[-1]) ** 2 / p_out), 9)
+///     1.0
+#[pyclass(name = "Soa", module = "comnum")]
+#[derive(Clone)]
+pub struct PySoa {
+    inner: Soa,
+}
+
+wrapper_methods! {
+    PySoa {
+        /// float: Small-signal gain :math:`G_0` (dB) (read and write).
+        gain_db / set_gain_db: f64,
+        /// float: Saturation power :math:`P_{\mathrm{sat}}` (dBm) (read and write).
+        p_sat_dbm / set_p_sat_dbm: f64,
+        /// float: Carrier lifetime :math:`\tau_c` (s) (read and write).
+        carrier_lifetime_s / set_carrier_lifetime_s: f64,
+        /// float: Henry factor :math:`\alpha_H` (read and write).
+        linewidth_enhancement / set_linewidth_enhancement: f64,
+        /// float: Internal loss :math:`a` (dB) (read and write).
+        internal_loss_db / set_internal_loss_db: f64,
+    }
+
+    #[new]
+    #[pyo3(signature = (
+        *,
+        gain_db = Soa::default().gain_db,
+        p_sat_dbm = Soa::default().p_sat_dbm,
+        carrier_lifetime_s = Soa::default().carrier_lifetime_s,
+        linewidth_enhancement = Soa::default().linewidth_enhancement,
+        internal_loss_db = Soa::default().internal_loss_db,
+    ))]
+    fn new(gain_db: f64, p_sat_dbm: f64, carrier_lifetime_s: f64, linewidth_enhancement: f64, internal_loss_db: f64) -> Self {
+        PySoa { inner: Soa { gain_db, p_sat_dbm, carrier_lifetime_s, linewidth_enhancement, internal_loss_db } }
+    }
+
+    /// Amplify a field: every sample multiplied by
+    /// :math:`\exp\{\frac{1}{2}(-a + (1 - j\alpha_H) h_k)\}`.
+    ///
+    /// Args:
+    ///     x (array_like): the field (√W per sample).
+    ///     fs (float): the sampling rate (Hz).
+    ///
+    /// Returns:
+    ///     numpy.ndarray: the amplified field (complex128).
+    ///
+    /// Raises:
+    ///     ValueError: for an invalid parameter, a sampling rate that is not positive or a
+    ///         sample that is not finite.
+    fn amplify<'py>(&self, py: Python<'py>, x: &Bound<'py, PyAny>, fs: f64) -> PyResult<CArr<'py>> {
+        let v = cvec(x)?;
+        Ok(carr(py, py.detach(|| self.inner.amplify(&v, fs)).py()?))
+    }
+
+    /// The integrated gain :math:`h_k` (Np) seen by every sample of an input power.
+    ///
+    /// Args:
+    ///     power_w (array_like): the input power (W per sample).
+    ///     fs (float): the sampling rate (Hz).
+    ///
+    /// Returns:
+    ///     numpy.ndarray: :math:`h_k` (Np); the power gain is :math:`e^{h_k - a}`.
+    ///
+    /// Raises:
+    ///     ValueError: as :meth:`amplify`, or a negative power.
+    fn integrated_gain<'py>(&self, py: Python<'py>, power_w: &Bound<'py, PyAny>, fs: f64) -> PyResult<FArr<'py>> {
+        let p = fvec(power_w)?;
+        Ok(farr(py, py.detach(|| self.inner.integrated_gain(&p, fs)).py()?))
+    }
+
+    /// The static power gain of a constant input power.
+    ///
+    /// Args:
+    ///     p_in_w (float): the input power (W).
+    ///
+    /// Returns:
+    ///     float: the gain (linear).
+    ///
+    /// Raises:
+    ///     ValueError: for an invalid parameter or a negative power.
+    fn steady_state_gain(&self, p_in_w: f64) -> PyResult<f64> {
+        self.inner.steady_state_gain(p_in_w).py()
+    }
+
+    /// The static power gain at an output power, without internal loss: the root of
+    /// :math:`G = G_0 \exp\{-(1 - 1/G) P_{\mathrm{out}}/P_{\mathrm{sat}}\}` (Hafermann 2026, eq. (27)).
+    ///
+    /// Args:
+    ///     p_out_w (float): the output power (W).
+    ///
+    /// Returns:
+    ///     float: the gain (linear).
+    ///
+    /// Raises:
+    ///     ValueError: for an invalid parameter, an internal loss or a negative power.
+    fn gain_at_output_power(&self, p_out_w: f64) -> PyResult<f64> {
+        self.inner.gain_at_output_power(p_out_w).py()
+    }
+
+    /// The nonlinear noise-to-signal ratio of every channel of an ideal Nyquist-WDM signal,
+    /// the Gaussian noise model of Hafermann (2026, eq. (14)), for
+    /// :math:`B\tau_c \gg 1` and without internal loss:
+    ///
+    /// .. math::
+    ///
+    ///     \mathrm{NSR}_{\mathrm{NL}} = \frac{1}{4}(1 + \alpha_H^2)
+    ///     \frac{(P_{\mathrm{out}}/P_{\mathrm{sat}})^2}{1 + P_{\mathrm{out}}/P_{\mathrm{sat}}}
+    ///     \left(1 - \frac{1}{G}\right)^2 \frac{1}{2B\tau_c}.
+    ///
+    /// Args:
+    ///     p_out_w (float): the total output power (W).
+    ///     bandwidth_hz (float): the bandwidth :math:`B` of the signal (Hz).
+    ///
+    /// Returns:
+    ///     float: :math:`\mathrm{NSR}_{\mathrm{NL}}` (linear).
+    ///
+    /// Raises:
+    ///     ValueError: as :meth:`gain_at_output_power`, or a bandwidth that is not positive.
+    fn nonlinear_nsr(&self, p_out_w: f64, bandwidth_hz: f64) -> PyResult<f64> {
+        self.inner.nonlinear_nsr(p_out_w, bandwidth_hz).py()
+    }
+
+    fn __repr__(&self) -> String {
+        let d = &self.inner;
+        format!(
+            "comnum.Soa(gain_db={}, p_sat_dbm={}, carrier_lifetime_s={:e}, linewidth_enhancement={}, internal_loss_db={})",
+            d.gain_db, d.p_sat_dbm, d.carrier_lifetime_s, d.linewidth_enhancement, d.internal_loss_db
+        )
+    }
+
+    fn __getnewargs_ex__<'py>(&self, py: Python<'py>) -> PyResult<((), Bound<'py, PyDict>)> {
+        let d = &self.inner;
+        let kw = PyDict::new(py);
+        kw.set_item("gain_db", d.gain_db)?;
+        kw.set_item("p_sat_dbm", d.p_sat_dbm)?;
+        kw.set_item("carrier_lifetime_s", d.carrier_lifetime_s)?;
+        kw.set_item("linewidth_enhancement", d.linewidth_enhancement)?;
+        kw.set_item("internal_loss_db", d.internal_loss_db)?;
+        Ok(((), kw))
+    }
+}
+
 fn photodiode_or_ideal(pd: Option<&PyPhotodiode>) -> Photodiode {
     pd.map_or_else(Photodiode::ideal, |p| p.inner.clone())
 }
@@ -842,6 +1030,7 @@ fn coherent_receiver<'py>(
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyPhotodiode>()?;
     m.add_class::<PyDml>()?;
+    m.add_class::<PySoa>()?;
     for f in [
         wrap_pyfunction!(awgn, m)?,
         wrap_pyfunction!(awgn_ebn0, m)?,

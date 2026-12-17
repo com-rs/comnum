@@ -11,6 +11,7 @@ use comnum_core::ensure;
 use comnum_core::rng::Rng;
 use comnum_dsp::compensation::cd;
 use comnum_dsp::compensation::dbp::{NonlinearLength, power_filter};
+use comnum_hardware::optical::Soa;
 use comnum_math::nlse::{NonlinearStep, StepDistribution, StepRule};
 use serde_json::Value as Json;
 
@@ -61,6 +62,33 @@ pub(super) fn blocks() -> Vec<Extension> {
                 the amplified spontaneous emission of one polarisation over the simulation bandwidth
                 $f_{s}$ (Essiambre et al. 2010, eq. (54)), drawn independently on every polarisation.",
             |q, _, _| Ok(Box::new(EdfaStage(Edfa { gain_db: q.gain_db, nf_db: q.nf_db, fc_hz: q.fc_hz }))),
+        ),
+        builtin!(
+            OpticalChannel, "soa", "Semiconductor optical amplifier: the lumped gain dynamics of Agrawal and Olsson, with its chirp (no ASE), one gain for both polarisations.", SoaBlock, needs [Samples], gives [],
+            model r"$$
+                \frac{dh}{dt} = \frac{h_{0} - h}{\tau_{c}} -
+                \frac{h}{h - a}\left(e^{h - a} - 1\right)\frac{|x(t)|^{2}}{\tau_{c} P_{\mathrm{sat}}},
+                \qquad
+                y[n] = x[n]\, \exp\left\{\tfrac{1}{2}\left(-a + (1 - j\alpha_{H})\, h_{n}\right)\right\},
+                $$
+                the integrated gain $h$ of the amplifier, recovering in the carrier lifetime
+                $\tau_{c}$ and depleted by the input power, with the saturation power $P_{\mathrm{sat}}$,
+                the Henry factor $\alpha_{H}$, the internal loss $a$ and the small-signal gain
+                $G_{0} = e^{h_{0} - a}$ (Ghazisaeidi 2019, eqs. (7)-(8); Ó Dúill and Barry 2015,
+                eqs. (7), (9)), integrated between the samples from the static gain of the mean
+                input power; on a dual-polarisation link $|x(t)|^{2}$ is the total power of the two
+                polarisations and the gain multiplies both (a polarisation-insensitive amplifier).",
+            |q, _, _| {
+                let soa = Soa {
+                    gain_db: q.gain_db,
+                    p_sat_dbm: q.p_sat_dbm,
+                    carrier_lifetime_s: q.carrier_lifetime_s,
+                    linewidth_enhancement: q.linewidth_enhancement,
+                    internal_loss_db: q.internal_loss_db,
+                };
+                soa.check()?;
+                Ok(Box::new(SoaStage(soa)))
+            },
         ),
         builtin!(
             Receiver, per_polarization "cdc", "Chromatic-dispersion compensation in the frequency domain.", CdcBlock, needs [Samples], gives [],
@@ -218,6 +246,28 @@ impl Block for EdfaStage {
     fn apply(&self, s: &mut Frame, rng: &mut Rng) -> Result<()> {
         let fs = s.fs();
         self.0.apply(&mut s.samples, fs, rng)
+    }
+}
+
+block_params! {
+    struct SoaBlock {
+        gain_db: f64 [10.0] "dB" > 0, "small-signal gain, net of the internal loss";
+        p_sat_dbm: f64 [24.0] "dBm", "saturation power";
+        carrier_lifetime_s: f64 [100e-12] "s" > 0, "carrier lifetime";
+        linewidth_enhancement: f64 [5.0], "linewidth enhancement (Henry) factor";
+        internal_loss_db: f64 [0.0] "dB" >= 0, "internal loss of the waveguide";
+    }
+}
+
+struct SoaStage(Soa);
+
+impl Block for SoaStage {
+    fn apply(&self, s: &mut Frame, _rng: &mut Rng) -> Result<()> {
+        let fs = s.fs();
+        let mut streams = s.take_streams();
+        let result = self.0.apply_polarisations(&mut streams, fs);
+        s.set_streams(streams);
+        result
     }
 }
 

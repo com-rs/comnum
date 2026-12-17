@@ -678,3 +678,26 @@ fn the_transmitters_declare_the_power_they_produce() {
     assert_eq!(s.nominal_power(), Some(1.0));
     assert!((s.mean_power() - 1.0).abs() > 1e-3);
 }
+
+#[test]
+fn the_soa_block_drives_one_gain_with_the_power_of_both_polarisations() {
+    let soa = link(&[json!({"type": "soa", "gain_db": 15.0, "p_sat_dbm": 10.0})]);
+    let x: Vec<C64> = (0..200).map(|k| cis(0.3 * k as f64) * 0.05).collect();
+    let y: Vec<C64> = (0..200).map(|k| cis(-0.7 * k as f64) * (0.03 + 0.02 * (0.1 * k as f64).cos())).collect();
+    let mut s = Frame { sps: 2.0, symbol_rate: 32e9, ..Frame::default() };
+    s.set_streams(vec![x.clone(), y.clone()]);
+    soa[0].apply(&mut s, &mut Rng::new(1)).unwrap();
+    let mut expected = vec![x, y];
+    comnum_hardware::optical::Soa { gain_db: 15.0, p_sat_dbm: 10.0, ..Default::default() }
+        .apply_polarisations(&mut expected, 64e9)
+        .unwrap();
+    assert_eq!(s.take_streams(), expected);
+    // a single-polarisation frame is the amplifier of its own power
+    let mut one = Frame { sps: 2.0, symbol_rate: 32e9, samples: vec![C64::new(0.05, 0.0); 50], ..Frame::default() };
+    soa[0].apply(&mut one, &mut Rng::new(1)).unwrap();
+    let g = comnum_hardware::optical::Soa { gain_db: 15.0, p_sat_dbm: 10.0, ..Default::default() }
+        .steady_state_gain(0.0025)
+        .unwrap();
+    assert!((power(&one.samples) / 0.0025 / g - 1.0).abs() < 1e-12);
+    assert!(build(&json!({"type": "soa", "carrier_lifetime_s": 0.0}), &BuildContext::default()).is_err());
+}

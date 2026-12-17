@@ -113,13 +113,14 @@ with_sample_rate        2  # Fbmc / Cpm: the same builder of the sample rate on 
 # (an interface, not a copy; checked on 3 November 2026: none recomputes a kernel that
 # another module exports):
 add                     4
+amplify                 2
 ase_psd                 2
 below                   2
 bind                    2
 bit_map                 2
 bits_per_symbol         3
 block_len               4
-check                   26
+check                   27
 code                    5
 conditions              2
 config                  2

@@ -6,6 +6,23 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `comnum_hardware::optical::Soa`: a semiconductor optical amplifier, the lumped gain
+  dynamics of Agrawal & Olsson 1989 with the internal loss of Ó Dúill & Barry 2015
+  (Opt. Commun. 334, eqs. (7), (9)) and its chirp $-\alpha_{H} h/2$, integrated by RK4
+  between the samples (`amplify`, `apply`, `apply_polarisations` for one gain driven by
+  the power of both polarisations, `integrated_gain`); the static gain curves
+  (`steady_state_gain`, `gain_at_output_power`, Hafermann 2026, JLT 44(6), eqs. (26)–(30))
+  and the Gaussian noise model of its nonlinear distortion (`nonlinear_nsr`, eq. (14)).
+  No ASE yet. In Python `comnum.Soa`; in the specifications the `soa` block (optical
+  channel, parameters `gain_db`, `p_sat_dbm`, `carrier_lifetime_s`,
+  `linewidth_enhancement`, `internal_loss_db`). Checked by unit tests: eq. (26) to
+  $10^{-12}$, the small-signal low-pass of eq. (40) within 0.2 %, four sections equal to
+  one without internal loss, one section within 1.0 dB of forty at 0 dBm with the loss
+  (Table I of Ó Dúill & Barry), the GN lines of Hafermann's Fig. 6 within 0.1 dB.
+  Existing results are unchanged.
+
 ## [0.4.0] — 2026-12-16
 
 ### Added

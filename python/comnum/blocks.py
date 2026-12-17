@@ -623,6 +623,65 @@ class Edfa(Native):
         _init(self, "edfa", gain_db=gain_db, nf_db=nf_db, fc_hz=fc_hz)
 
 
+class Soa(Native):
+    """Semiconductor optical amplifier: the lumped gain dynamics of Agrawal and Olsson, with its chirp (no ASE), one gain for both polarisations.
+
+    .. math::
+
+        \\frac{dh}{dt} = \\frac{h_{0} - h}{\\tau_{c}} -
+        \\frac{h}{h - a}\\left(e^{h - a} - 1\\right)\\frac{|x(t)|^{2}}{\\tau_{c} P_{\\mathrm{sat}}},
+        \\qquad
+        y[n] = x[n]\\, \\exp\\left\\{\\tfrac{1}{2}\\left(-a + (1 - j\\alpha_{H})\\, h_{n}\\right)\\right\\},
+
+    the integrated gain :math:`h` of the amplifier, recovering in the carrier lifetime
+    :math:`\\tau_{c}` and depleted by the input power, with the saturation power :math:`P_{\\mathrm{sat}}`,
+    the Henry factor :math:`\\alpha_{H}`, the internal loss :math:`a` and the small-signal gain
+    :math:`G_{0} = e^{h_{0} - a}` (Ghazisaeidi 2019, eqs. (7)-(8); Ó Dúill and Barry 2015,
+    eqs. (7), (9)), integrated between the samples from the static gain of the mean
+    input power; on a dual-polarisation link :math:`|x(t)|^{2}` is the total power of the two
+    polarisations and the gain multiplies both (a polarisation-insensitive amplifier).
+
+    Needs: samples. Gives: nothing.
+
+    Args:
+        gain_db (float): small-signal gain, net of the internal loss [dB]; default 10.0
+        p_sat_dbm (float): saturation power [dBm]; default 24.0
+        carrier_lifetime_s (float): carrier lifetime [s]; default 100e-12
+        linewidth_enhancement (float): linewidth enhancement (Henry) factor; default 5.0
+        internal_loss_db (float): internal loss of the waveguide [dB]; default 0.0
+    """
+
+    needs = ("samples",)
+    gives = ()
+    role = "optical_channel"
+    param_names = (
+        "gain_db",
+        "p_sat_dbm",
+        "carrier_lifetime_s",
+        "linewidth_enhancement",
+        "internal_loss_db",
+    )
+
+    def __init__(
+        self,
+        *,
+        gain_db: float | Var = 10.0,
+        p_sat_dbm: float | Var = 24.0,
+        carrier_lifetime_s: float | Var = 1e-10,
+        linewidth_enhancement: float | Var = 5.0,
+        internal_loss_db: float | Var = 0.0,
+    ) -> None:
+        _init(
+            self,
+            "soa",
+            gain_db=gain_db,
+            p_sat_dbm=p_sat_dbm,
+            carrier_lifetime_s=carrier_lifetime_s,
+            linewidth_enhancement=linewidth_enhancement,
+            internal_loss_db=internal_loss_db,
+        )
+
+
 class Cdc(Native):
     """Chromatic-dispersion compensation in the frequency domain.
 
@@ -2597,6 +2656,7 @@ __all__ = [
     "Resample",
     "RxIq",
     "Scope",
+    "Soa",
     "Source",
     "Ssfm",
     "Tdl",
