@@ -6,6 +6,9 @@
 # The plot shows the bit and symbol error rates against Eb/N0 on a logarithmic scale,
 # one curve per constellation: every two more bits per symbol shift the waterfall to the
 # right by several dB.
+#
+# The link in Python: docs/python/chains/plot_00_first_curve.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_00_first_curve.html
 name: qam_awgn
 description: BER of 4-, 16- and 64-QAM over AWGN
 seed: 2024

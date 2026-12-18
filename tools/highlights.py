@@ -11,6 +11,12 @@ Every number comes from a file of the repository, never typed by hand:
 - *validated*: ``validation/literature.yaml``, ``validation/maturity.yaml`` and the
   cards of ``validation/cards/``.
 
+It also copies the first script of the documentation,
+``docs/python/chains/plot_00_first_curve.py`` (the lines between ``# first-curve:start``
+and ``# first-curve:end``, run by the gallery and the tests), into ``README.md``, so that
+the code on the front page is the code that runs (``docs/python/index.rst`` includes the
+file itself).
+
     python tools/highlights.py           # README.md, docs/python/index.rst, docs/python/why.rst
     python tools/highlights.py --check   # fail if one of them is out of date (just check)
 
@@ -35,6 +41,7 @@ from benchmarks_page import CASE_NAMES, RESULTS, SCENARIOS, case_results, load, 
 README = ROOT / "README.md"
 INDEX = ROOT / "docs" / "python" / "index.rst"
 PAGE = ROOT / "docs" / "python" / "why.rst"
+FIRST_CURVE = ROOT / "docs" / "python" / "chains" / "plot_00_first_curve.py"
 FIX = "python tools/highlights.py"
 COMNUM = ["comnum", "comnum-spec", "comnum-rust"]
 SCENARIO_NAMES = {
@@ -491,6 +498,13 @@ def updating_section() -> list[str]:
     ]
 
 
+def first_curve_block() -> str:
+    """The first script of the documentation, as a fenced block of ``README.md``."""
+    text = FIRST_CURVE.read_text(encoding="utf-8")
+    code = text.split("# first-curve:start\n", 1)[1].split("# first-curve:end", 1)[0]
+    return f"```python\n{code}```\n"
+
+
 def page(f: dict) -> str:
     """The page ``docs/python/why.rst``, section by section."""
     sections = [intro_section, lightweight_section, fast_section, safe_section, validated_section]
@@ -508,6 +522,13 @@ def main() -> int:
         readme_block(f),
         "<!-- highlights:start -->",
         "<!-- highlights:end -->",
+        README,
+    )
+    readme = splice(
+        readme,
+        first_curve_block(),
+        "<!-- first-curve:start -->",
+        "<!-- first-curve:end -->",
         README,
     )
     index = splice(

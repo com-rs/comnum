@@ -8,6 +8,9 @@
 # The plot shows the bit error rate against Eb/N0 for both schemes, with the theoretical
 # curves drawn over them: Alamouti's curve falls with the slope of four branches of
 # diversity, zero forcing with the slope of one (a factor of 10 for every 10 dB).
+#
+# The link in Python: docs/python/examples/simulation/plot_02_wireless_chains.py
+# Python: https://com-rs.github.io/comnum/auto_examples/simulation/plot_02_wireless_chains.html
 name: mimo_diversity
 description: Alamouti and zero-forcing spatial multiplexing, 2 x 2 Rayleigh, QPSK
 seed: 3

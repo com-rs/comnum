@@ -16,6 +16,8 @@ coefficients negated (:meth:`comnum.Ssfm.backpropagate`): with enough steps per 
 removes the deterministic nonlinear distortion of a single channel, and the optimum
 moves to a higher power and a higher SNR (Ip & Kahn, *J. Lightw. Technol.* 26(20),
 2008).
+
+**The same link, declared:** ``specs/ssfm_dbp.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=ssfm_dbp>`__).
 """
 
 import matplotlib.pyplot as plt

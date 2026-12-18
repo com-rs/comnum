@@ -8,6 +8,9 @@
 # receivers agree; at high power the Kerr nonlinearity makes the SNR fall.
 # Back-propagation undoes a part of it: the optimum moves to a higher power and a higher
 # SNR as the steps per span grow.
+#
+# The link in Python: docs/python/examples/optical/plot_02_launch_power_dbp.py
+# Python: https://com-rs.github.io/comnum/auto_examples/optical/plot_02_launch_power_dbp.html
 name: ssfm_dbp
 description: Effective SNR versus launch power, CDC and DBP, 10 x 80 km
 seed: 11

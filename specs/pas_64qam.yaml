@@ -8,6 +8,9 @@
 #
 # The plot shows the coded bit and block error rates, the GMI and the entropy of the
 # source against the SNR, with the closed form of the GMI drawn over its estimate.
+#
+# The link in Python: docs/python/examples/coding/plot_04_probabilistic_shaping.py
+# Python: https://com-rs.github.io/comnum/auto_examples/coding/plot_04_probabilistic_shaping.html
 name: pas_64qam
 description: PAS of 64-QAM at 3 bits per symbol over AWGN
 seed: 9

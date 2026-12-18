@@ -6,6 +6,9 @@
 # forms by Gauss–Hermite quadrature. Shaping trades entropy for energy: at low SNR the
 # shaped source carries more information per symbol than the uniform one, at high SNR
 # its rate saturates at its entropy.
+#
+# The link in Python: docs/python/examples/coding/plot_04_probabilistic_shaping.py
+# Python: https://com-rs.github.io/comnum/auto_examples/coding/plot_04_probabilistic_shaping.html
 name: shaping_awgn
 description: MI and GMI of Maxwell-Boltzmann 64-QAM over AWGN against the closed forms
 seed: 8

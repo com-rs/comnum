@@ -23,6 +23,8 @@ reaches its best SNR near 0 dBm; dual-polarisation digital back-propagation
 less than 1 dB at 32 GBd, while four steps per span remove most of the deterministic
 interference of the channel: the optimum moves about 6 dB higher and the SNR gains
 about 7 dB.
+
+**The same links, declared:** ``specs/wdm_gn.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=wdm_gn>`__), ``specs/wdm_dp16qam.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=wdm_dp16qam>`__).
 """
 
 import matplotlib.pyplot as plt

@@ -28,6 +28,22 @@ later): ``pip install --group test`` for the tests (they read the recorded outpu
 the oracles), ``pip install --group lint`` for ruff, ``pip install --group docs`` for
 this documentation. The package is typed (``py.typed`` and a stub of the extension).
 
+A first curve
+-------------
+
+The bit error rate of QPSK, 16-QAM and 64-QAM over AWGN, simulated and in closed form
+(:doc:`its page <auto_chains/plot_00_first_curve>`); save it as ``first_curve.py`` and
+run ``python first_curve.py``:
+
+.. literalinclude:: chains/plot_00_first_curve.py
+   :language: python
+   :start-after: # first-curve:start
+   :end-before: # first-curve:end
+
+Every step is one call on NumPy arrays: draw the bits, map them on a constellation,
+add the noise for an :math:`E_b/N_0`, decide, count. The conventions below say what the
+arrays, the generators and the units are.
+
 Conventions
 -----------
 
@@ -79,82 +95,83 @@ Conventions of the blocks
    `OptiCommPy <https://github.com/edsonportosilva/OptiCommPy>`_, which serves as the
    test oracle: a user of one finds the same blocks under the same names in the other.
 
-A first link
-------------
-
-16-QAM over AWGN, decided symbol by symbol, against the closed-form bit error rate:
-
-.. code-block:: python
-
-   import comnum
-
-   rng = comnum.Rng(2024)
-   c = comnum.Constellation("qam", 16).normalized()   # Gray labels, unit energy
-
-   bits = comnum.bits(4 * 200_000, rng)                # 4 bits per symbol
-   x = c.map_bits(bits)
-   y = comnum.awgn_ebn0(x, 10.0, 4, rng)               # Eb/N0 = 10 dB, 4 bits/symbol
-
-   print(comnum.ber(c.demap_bits(y), bits))            # 1.80e-3
-   print(comnum.theory_ber(16, 10.0, "qam"))           # 1.75e-3
-
 .. _getting-started-signals:
 
 Seeing the signals along the chain
 ----------------------------------
 
-The specifications of ``specs/tutorial/`` run a single trial and place ``scope`` blocks
-along the link; in the `playground <https://com-rs.github.io/comnum/playground/>`_
-(the group ``specs/tutorial`` of the explorer), **Run** opens one tab per scope, and
-the selector **traced** switches between the conditions of the grid (a receiver, a
-roll-off, a number of antennas…), which all see the same channel when the channel
-block has a ``seed``:
+The pages of :doc:`auto_chains/index` build thirteen links in Python, one figure per
+step. Each is also declared as a specification of ``specs/tutorial/``, which runs a
+single trial and places ``scope`` blocks along the link: in the `playground
+<https://com-rs.github.io/comnum/playground/>`_ (the group ``specs/tutorial`` of the
+explorer), **Run** opens one tab per scope, the selector **traced** switches between
+the conditions of the grid (a receiver, a roll-off, a number of antennas…), which all
+see the same channel when the channel block has a ``seed``, and the button **Python**
+opens the page of the script. The script and the specification draw the same random
+numbers and find the same errors:
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 22 22 56
 
-   * - Specification
+   * - In Python
+     - Declared
      - What it shows
-   * - ``01_awgn.yaml``
+   * - :doc:`auto_chains/plot_01_awgn`
+     - ``01_awgn.yaml``
      - 16-QAM over AWGN: the points, the spectrum and the eye of the root-raised-cosine
        signal, before and after the channel and the matched filter
-   * - ``02_ofdm.yaml``
+   * - :doc:`auto_chains/plot_02_ofdm`
+     - ``02_ofdm.yaml``
      - 16-QAM OFDM over the ETU channel of 3GPP TS 36.101: the notches of the received
        spectrum, and the subcarriers without an equaliser (``estimation: none``, every
        one rotated and scaled by its own :math:`H_{k}`), with zero forcing on the known
        channel, and on the channel estimated by LMMSE from the pilots
-   * - ``03_mimo.yaml``
+   * - :doc:`auto_chains/plot_03_mimo`
+     - ``03_mimo.yaml``
      - 4 × 4 spatial multiplexing of 16-QAM over one Rayleigh matrix: the received
        antennas, each a sum of the four streams, and the points after the detectors
        ``mr``, ``zf``, ``mmse``, ``zf_sic`` and ``sphere`` (maximum likelihood)
-   * - ``04_nyquist.yaml``
+   * - :doc:`auto_chains/plot_04_nyquist`
+     - ``04_nyquist.yaml``
      - the raised cosine for roll-offs from 0.05 to 1: the band it occupies, the eye
        open at its centre without intersymbol interference, narrower for a small roll-off
-   * - ``05_constellations.yaml``
+   * - :doc:`auto_chains/plot_05_constellations`
+     - ``05_constellations.yaml``
      - BPSK, QPSK, 8-PSK, 16-QAM and 64-QAM at the same :math:`E_{b}/N_{0}` of 12 dB, and
        their symbol error rates against the closed forms
-   * - ``06_carrier_sync.yaml``
+   * - :doc:`auto_chains/plot_06_carrier_sync`
+     - ``06_carrier_sync.yaml``
      - a carrier frequency offset (the constellation turns into a ring) and phase noise
        (arcs), corrected by the fourth-power estimator and the blind phase search
-   * - ``07_timing_sync.yaml``
+   * - :doc:`auto_chains/plot_07_timing_sync`
+     - ``07_timing_sync.yaml``
      - a sampling clock 100 ppm slow: the drifting eye and points, with and without the
        Gardner loop
-   * - ``08_equalisation.yaml``
+   * - :doc:`auto_chains/plot_08_equalisation`
+     - ``08_equalisation.yaml``
      - a multipath channel of three echoes: the closed eye of intersymbol interference,
        and the points after the adaptive equaliser (CMA, then decision-directed LMS)
-   * - ``09_diversity.yaml``
+   * - :doc:`auto_chains/plot_09_diversity`
+     - ``09_diversity.yaml``
      - QPSK over Rayleigh fading on one, two and four antennas with maximal-ratio
        combining
-   * - ``10_iq_imbalance.yaml``
+   * - :doc:`auto_chains/plot_10_iq_imbalance`
+     - ``10_iq_imbalance.yaml``
      - the gain and phase imbalance of the I and Q branches of the transmitter: the
        stretched and sheared constellation
-   * - ``11_adc.yaml``
+   * - :doc:`auto_chains/plot_11_adc`
+     - ``11_adc.yaml``
      - an ADC of 1 to 6 bits: the staircase of the time signal and the points after the
        matched filter
-   * - ``12_cpm.yaml``
+   * - :doc:`auto_chains/plot_12_cpm`
+     - ``12_cpm.yaml``
      - MSK and GMSK (BT = 0.5 and 0.3): the constant envelope, the narrower spectrum of the
        Gaussian pulse, and the maximum-likelihood detector over the phase trellis
+   * - :doc:`auto_chains/plot_13_text_fsk`
+     - ``13_text_fsk.yaml``
+     - a text in an HDLC frame on four FSK tones, the signal to play on a loudspeaker,
+       and the text back after the noncoherent receiver
 
 From the command line, ``comnum run specs/tutorial/02_ofdm.yaml`` gives the symbol
 error rate and the EVM of the trial for every receiver. The classical error-rate curves

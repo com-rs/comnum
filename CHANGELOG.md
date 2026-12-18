@@ -48,6 +48,21 @@ and follow [Semantic Versioning](https://semver.org/).
   detuned tone within 0.02 dB of the static gain of its wavelength); first comparison with
   Figs. 11–12 at 128 sections: output pulse peaks 0.046–0.069 W against 0.043–0.071 W read.
   Existing results are unchanged.
+- The documentation is Python first: the README, the home page and *Getting started*
+  open with a script of twenty lines that draws the bit error rate of QPSK, 16-QAM and
+  64-QAM against the closed forms (`docs/python/chains/plot_00_first_curve.py`, copied
+  into the README by `tools/highlights.py`, its figure drawn by
+  `tools/readme_figures.py`). A new gallery, *Along the chain*
+  (`docs/python/chains/`), writes every specification of `specs/tutorial/` as a Python
+  script of comnum's functions, the signal drawn after every step; each draws the
+  random stream of the first trial of its specification and finds the same errors,
+  which its last section asserts (the tests run every script). The YAML and the
+  playground become the second path, "the same chain, declared": every tutorial
+  specification, and the examples of `specs/` that a gallery page shows, name their
+  script in a `# Python:` comment, which the playground turns into a **Python** button.
+  The comments of `specs/tutorial/03_mimo.yaml` (zf 0.057, zf_sic 0.0045) and
+  `05_constellations.yaml` (267 errors for 64-QAM) now quote the numbers the runner
+  gives.
 - `comnum.awgn(..., power=)`: the power the SNR refers to, as `awgn_ebn0` already
   took it, so that a script draws the noise of the `awgn` block (which refers to the
   expected power of the signal) sample for sample. Without it, the measured power, as

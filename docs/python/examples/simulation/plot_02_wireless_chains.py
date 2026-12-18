@@ -24,6 +24,8 @@ bit interleaver (BICM, Caire, Taricco & Biglieri 1998): over AWGN its waterfall 
 about 1.5 dB from the BICM limit; over fast Rayleigh fading the interleaved code
 collects the time diversity, where the BER of the coded bits only falls as
 :math:`1/\\mathrm{SNR}`.
+
+**The same links, declared:** ``specs/mimo_diversity.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=mimo_diversity>`__), ``specs/ofdm_eva.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=ofdm_eva>`__), ``specs/bicm_ldpc.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=bicm_ldpc>`__).
 """
 
 import matplotlib.pyplot as plt

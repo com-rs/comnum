@@ -19,6 +19,8 @@ shaped 64-QAM decodes at a lower SNR than the uniform 64-QAM with a code of rate
 and than the uniform 16-QAM with a code of rate 3/4; the gain over 16-QAM, smaller than
 the gain of rate, is limited by the regular LDPC codes of this example, which are not
 optimised for the shaped bit channels.
+
+**The same links, declared:** ``specs/shaping_awgn.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=shaping_awgn>`__), ``specs/pas_64qam.yaml`` (`in the playground <https://com-rs.github.io/comnum/playground/?spec=pas_64qam>`__).
 """
 
 import matplotlib.pyplot as plt

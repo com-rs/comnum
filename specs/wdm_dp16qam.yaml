@@ -11,6 +11,9 @@
 # practical receiver (blind phase search) also removes a part of the cross-phase
 # modulation, so that the SNR above the optimum is about 2 dB above the GN model; see
 # wdm_gn.yaml for the comparison with the GN model itself.
+#
+# The link in Python: docs/python/examples/optical/plot_04_wdm_nonlinearity.py
+# Python: https://com-rs.github.io/comnum/auto_examples/optical/plot_04_wdm_nonlinearity.html
 name: wdm_dp16qam
 description: DP-16QAM 5 x 32 GBd over 5 x 80 km, SNR against the GN model
 seed: 11

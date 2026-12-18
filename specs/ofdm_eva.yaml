@@ -8,6 +8,9 @@
 # The plot shows the bit error rate against Eb/N0 for the three receivers, with the
 # closed form of the known channel drawn over the perfect-estimation curve; the gap
 # between the curves is the cost of estimating the channel.
+#
+# The link in Python: docs/python/examples/simulation/plot_02_wireless_chains.py
+# Python: https://com-rs.github.io/comnum/auto_examples/simulation/plot_02_wireless_chains.html
 name: ofdm_eva
 description: OFDM over EVA, perfect, LMMSE and LS channel estimation
 seed: 4

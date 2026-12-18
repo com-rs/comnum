@@ -18,6 +18,9 @@
 # the SNR above the optimum is about 1.5 dB higher than the GN model, and follows the EGN
 # model of Carena et al. 2014 (the GN model corrected for the fourth and sixth moments
 # of the constellation) within 0.35 dB.
+#
+# The link in Python: docs/python/examples/optical/plot_04_wdm_nonlinearity.py
+# Python: https://com-rs.github.io/comnum/auto_examples/optical/plot_04_wdm_nonlinearity.html
 name: wdm_gn
 description: Manakov WDM propagation against the GN model (Gaussian symbols) and the EGN model (16-QAM)
 seed: 5

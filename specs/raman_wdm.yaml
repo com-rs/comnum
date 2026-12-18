@@ -20,6 +20,9 @@
 # the power profiles of the channels (Semrau, Killey & Bayvel 2019) in every regime,
 # without the pump (pump_mw: 0, the EDFA alone) and with it. The model is checked
 # against GNPy in tests/oracle/test_gnpy_oracle.py.
+#
+# The link in Python: docs/python/examples/optical/plot_05_raman_amplification.py
+# Python: https://com-rs.github.io/comnum/auto_examples/optical/plot_05_raman_amplification.html
 name: raman_wdm
 description: Counter-pumped hybrid Raman/EDFA WDM link against the generalised GN model
 seed: 7

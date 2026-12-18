@@ -1,7 +1,10 @@
-"""The three figures of README.md, in ``docs/python/_static/readme/``.
+"""The four figures of README.md, in ``docs/python/_static/readme/``.
 
     python tools/readme_figures.py [--recording BASE --carrier-hz F]
 
+0. ``first_curve.png``: the first script of the documentation,
+   ``docs/python/chains/plot_00_first_curve.py`` (the lines that ``tools/highlights.py``
+   copies into the README), run as it is.
 1. ``coded_link.png``: ``specs/bicm_ldpc.yaml`` run on the Rust runner (LDPC (1024, 512)
    BICM with 16-QAM over AWGN) against the uncoded 16-QAM closed form and the BICM
    limit of the code rate.
@@ -54,6 +57,20 @@ plt.rcParams.update(
         "legend.frameon": False,
     }
 )
+
+
+def first_curve() -> None:
+    script = ROOT / "docs" / "python" / "chains" / "plot_00_first_curve.py"
+    code = script.read_text(encoding="utf-8").split("# first-curve:start\n", 1)[1]
+    code = code.split("# first-curve:end", 1)[0].replace("plt.show()", "")
+    with plt.rc_context():
+        comnum.plot.style()  # the style of the gallery, which runs the same lines
+        plt.figure(figsize=(6.4, 4.2))
+        exec(compile(code, str(script), "exec"), {"__name__": "first_curve"})
+        plt.title("QPSK, 16-QAM and 64-QAM over AWGN")
+        plt.tight_layout()
+        plt.savefig(OUT / "first_curve.png", dpi=110)
+    plt.close("all")
 
 
 def coded_link() -> None:
@@ -185,9 +202,11 @@ def main() -> None:
     p.add_argument(
         "--carrier-hz", type=float, default=0.0, help="the centre of the LTE carrier (Hz)"
     )
-    p.add_argument("--only", choices=["coded", "optical", "lte"], help="draw one figure")
+    p.add_argument("--only", choices=["first", "coded", "optical", "lte"], help="draw one figure")
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if a.only in (None, "first"):
+        first_curve()
     if a.only in (None, "coded"):
         coded_link()
     if a.only in (None, "optical"):
