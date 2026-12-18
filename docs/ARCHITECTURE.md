@@ -50,7 +50,7 @@ The workspace has five layers: foundation, signal processing, link blocks, simul
 and integration. Below them, the generic numerics (the FFT, the linear algebra, the
 special functions, the statistics, the windows, the spectra, the filters, the
 resampling, the generator, the error type, `Signal`) are the crates of dspnum
-(`dspnum-core`, `dspnum-math`, `dspnum-signal`, the repository `dspnum-rs`), shared with
+(`dspnum-core`, `dspnum-math`, `dspnum-signal`, the repository `com-rs/dspnum`), shared with
 sennum and re-exported by `comnum-core`, `comnum-math`, `comnum-dsp` and
 `comnum-metrics` at their former paths (ADR 0017). Every crate is published under the `com-` prefix and re-exported by
 the facade `comnum`, so users write `comnum::fec::ldpc` rather than `comnum_fec::ldpc`.

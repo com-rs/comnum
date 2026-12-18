@@ -14,7 +14,7 @@ could use") sent to comnum blocks that are not about links.
 ## Decision
 
 The foundation moves to three crates published from a repository of their own,
-`dspnum-rs`, extracted from this one with the history of every file: `dspnum-core`,
+`com-rs/dspnum` (https://github.com/com-rs/dspnum), extracted from this one with the history of every file: `dspnum-core`,
 `dspnum-math`, `dspnum-signal`, with their own version. comnum depends on them and
 re-exports every moved module at its current path:
 
