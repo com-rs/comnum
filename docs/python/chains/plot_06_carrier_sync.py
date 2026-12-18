@@ -68,7 +68,10 @@ import comnum
 # -----------------
 # ``freq_shift`` applies the offset (in cycles per symbol, ``fs = 1``) and
 # ``phase_noise`` draws the random walk; it takes a linewidth, :math:`\Delta\nu =
-# \sigma^2 f_s / 2\pi` for an increment of :math:`\sigma`. The ``awgn`` block refers to
+# \sigma^2 f_s / 2\pi` for an increment of :math:`\sigma`, and ``derotate`` turns the
+# samples by those phases (the product with :math:`e^{j\phi_n}` computed by the library,
+# as the block does: a NumPy ``exp`` may round the last bit otherwise on another system,
+# and the search below amplifies it). The ``awgn`` block refers to
 # the expected power of the symbols as long as the samples are those of the source;
 # rotated, they are no longer, and the block measures their power, as ``awgn`` does by
 # default.
@@ -79,7 +82,7 @@ rng = comnum.Rng.stream(3, "tutorial_carrier_sync", 0, 0)  # the trial of the sp
 idx, x = comnum.symbols(c, 8192, rng)
 y = comnum.freq_shift(x, w / (2 * np.pi), 1.0)
 phi = comnum.phase_noise(sigma**2 / (2 * np.pi), len(y), 1.0, rng)
-y = y * np.exp(1j * phi)  # the oscillator: no function applies a phase noise to a signal
+y = comnum.derotate(y, phi)  # the oscillator, y[n] e^{j phi[n]}, as the block computes it
 r = comnum.awgn(y, 22.0, rng)
 
 # %%
