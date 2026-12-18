@@ -16,6 +16,9 @@
 //! # Conventions
 //!
 //! - Complex baseband samples are [`C64`] (`num_complex::Complex<f64>`).
+//! - [`error`], [`rng`], [`Signal`], [`Db`], [`Hertz`], [`Seconds`] and [`C64`] are those of
+//!   `dspnum-core`, the foundation shared with sennum, re-exported here at their former
+//!   paths (ADR 0017): a type that crosses the two libraries is one type.
 //! - Physical quantities are in SI units unless the name says otherwise (`_db`, `_dbm`,
 //!   `_km`, `_ps_nm_km`, …).
 //! - There is no global or thread-local generator anywhere: every random block takes a
@@ -51,8 +54,7 @@
 //! [`batch_rng`]: rng::batch_rng
 
 pub mod channel;
-pub mod error;
-pub mod rng;
+pub use dspnum_core::{error, rng};
 pub mod signal;
 pub mod traits;
 pub mod units;
@@ -60,7 +62,7 @@ pub mod units;
 pub use error::{Error, Result, ensure, ensure_shape, expect_len, same_len};
 
 /// Complex number with `f64` components (the type of every complex sample).
-pub type C64 = num_complex::Complex<f64>;
+pub use dspnum_core::C64;
 
 /// The items used by most blocks.
 pub mod prelude {

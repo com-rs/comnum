@@ -21,6 +21,7 @@ all-features = true
 workspace = true
 
 [dependencies]
+dspnum-core.workspace = true
 num-complex.workspace = true
 ndarray.workspace = true
 thiserror.workspace = true
