@@ -21,7 +21,10 @@ use pyo3::types::PyDict;
 ///     y[k] = x[k] + n[k], \qquad n[k] \sim \mathcal{CN}(0, \sigma^2), \qquad
 ///     \sigma^2 = \frac{f_s}{B} \, \frac{P_x}{\mathrm{SNR}},
 ///
-/// with :math:`P_x` the mean power of `x`.
+/// with :math:`P_x` the power of the signal: ``power`` when given, else the mean power
+/// measured on `x` (OptiCommPy's convention). The ``awgn`` block of a chain uses the
+/// expected power of the signal (1 after ``pulse_shape`` of unit-energy symbols): give
+/// ``power`` to draw the noise of the block.
 ///
 /// Args:
 ///     x (array_like): the signal.
@@ -30,6 +33,8 @@ use pyo3::types::PyDict;
 ///     fs (float): sampling rate (Hz).
 ///     bandwidth_hz (float): the bandwidth :math:`B` of the SNR (Hz); with the default
 ///         `fs = 1`, `bandwidth_hz = 1`, the SNR is per sample.
+///     power (float, optional): the power :math:`P_x` the SNR refers to (default: the
+///         mean power of `x`).
 ///
 /// Returns:
 ///     numpy.ndarray: the noisy signal (complex128).
@@ -48,7 +53,7 @@ use pyo3::types::PyDict;
 ///     >>> round(comnum.snr_db(y, x))
 ///     10
 #[pyfunction]
-#[pyo3(signature = (x, snr_db, rng, *, fs = 1.0, bandwidth_hz = 1.0))]
+#[pyo3(signature = (x, snr_db, rng, *, fs = 1.0, bandwidth_hz = 1.0, power = None))]
 fn awgn<'py>(
     py: Python<'py>,
     x: &Bound<'py, PyAny>,
@@ -56,8 +61,21 @@ fn awgn<'py>(
     mut rng: PyRefMut<'py, PyRng>,
     fs: f64,
     bandwidth_hz: f64,
+    power: Option<f64>,
 ) -> PyResult<CArr<'py>> {
-    Ok(carr(py, awgn_ch::awgn(&cvec(x)?, snr_db, fs, bandwidth_hz, &mut rng.inner)))
+    let x = cvec(x)?;
+    let y = match power {
+        Some(p) => {
+            if !(p.is_finite() && p > 0.0) {
+                return Err(pyo3::exceptions::PyValueError::new_err(format!("power must be positive, got {p}")));
+            }
+            let mut y = x;
+            awgn_ch::add_noise(&mut y, awgn_ch::snr_noise_variance(p, snr_db, fs, bandwidth_hz), &mut rng.inner);
+            y
+        }
+        None => awgn_ch::awgn(&x, snr_db, fs, bandwidth_hz, &mut rng.inner),
+    };
+    Ok(carr(py, y))
 }
 
 /// Add noise for an :math:`E_b/N_0` of `ebn0_db`, for :math:`b` bits per symbol at

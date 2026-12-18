@@ -79,6 +79,28 @@ def test_native_run_matches_run_spec():
         assert r["metrics"]["ber"]["lo"] < theory < r["metrics"]["ber"]["hi"]
 
 
+def test_functions_draw_the_samples_of_the_blocks():
+    """The functions, fed with the stream of a trial, give the samples of the blocks:
+    the source draws its indices, ``awgn`` its noise for the expected power."""
+    link = comnum.Chain(
+        tx=B.Source(constellation="16-QAM", n_symbols=512),
+        shaping=B.PulseShape(sps=4, rolloff=0.25),
+        channel=B.Awgn(snr_db=12.0),
+    )
+    t = link.trace({}, comnum.Rng.stream(3, "trial", 0, 0))
+    rng = comnum.Rng.stream(3, "trial", 0, 0)
+    c = comnum.Constellation("qam", 16).normalized()
+    idx, x = comnum.symbols(c, 512, rng)
+    g = comnum.pulse_shape("rrc", 4, rolloff=0.25)
+    s = comnum.fir_filter(g, comnum.upsample(x, 4)) * np.sqrt(4 / np.sum(g**2))
+    # the same samples, to the rounding of the scaling (applied in another order)
+    np.testing.assert_allclose(s, t["shaping"].samples, rtol=0, atol=1e-14)
+    y = comnum.awgn(s, 12.0, rng, fs=4, power=1.0)
+    np.testing.assert_allclose(y, t["channel"].samples, rtol=0, atol=1e-14)
+    with pytest.raises(ValueError, match="power"):
+        comnum.awgn(s, 12.0, rng, power=0.0)
+
+
 def test_python_runner_matches_rust_runner():
     """The same streams on both runners: a Python identity block switches a native
     chain to the Python runner without changing a single error."""

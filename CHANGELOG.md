@@ -48,6 +48,10 @@ and follow [Semantic Versioning](https://semver.org/).
   detuned tone within 0.02 dB of the static gain of its wavelength); first comparison with
   Figs. 11–12 at 128 sections: output pulse peaks 0.046–0.069 W against 0.043–0.071 W read.
   Existing results are unchanged.
+- `comnum.awgn(..., power=)`: the power the SNR refers to, as `awgn_ebn0` already
+  took it, so that a script draws the noise of the `awgn` block (which refers to the
+  expected power of the signal) sample for sample. Without it, the measured power, as
+  before.
 
 ## [0.4.0] — 2026-12-16
 

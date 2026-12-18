@@ -1721,7 +1721,13 @@ def audio_upconvert(
     x: ArrayLike, fs: float, carrier_hz: float, audio_rate: float = ...
 ) -> np.ndarray: ...
 def awgn(
-    x: ArrayLike, snr_db: float, rng: Rng, *, fs: float = ..., bandwidth_hz: float = ...
+    x: ArrayLike,
+    snr_db: float,
+    rng: Rng,
+    *,
+    fs: float = ...,
+    bandwidth_hz: float = ...,
+    power: float | None = ...,
 ) -> np.ndarray: ...
 def awgn_ebn0(
     x: ArrayLike,
