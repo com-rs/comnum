@@ -9,13 +9,13 @@ claimed: the numbers below are recomputed by ``tools/highlights.py`` and checked
 
 - **Lightweight**: one run-time dependency in Python (numpy), 9 direct crates in Rust and no C, C++ or Fortran library to build; 27 MB installed with its dependencies (the benchmark's environment: komm 22 MB, OptiCommPy 321 MB, Sionna 1004 MB).
 - **Fast**: compiled Rust, Monte Carlo runs on every core; on one CPU thread, the links of the benchmark take 2.1 to 33 times as long with komm, 2.3 to 4.7 times as long with OptiCommPy and 1.1 to 7.4 times as long with Sionna as with comnum.
-- **Safe**: ``unsafe`` code forbidden in every crate, invalid inputs are errors (one error type), results independent of the thread count; 936 unit tests, 226 validation tests, 349 Python tests.
+- **Safe**: ``unsafe`` code forbidden in every crate, invalid inputs are errors (one error type), results independent of the thread count; 868 unit tests, 226 validation tests, 349 Python tests.
 - **Validated**: compared with 161 papers, standards and reference tools (96 fully reproduced, 61 partly), 1227 inconsistencies found in them; 157 validation cards rerun a comparison without the paper.
 
 Lightweight
 -----------
 
-The Python package needs ``numpy`` only at run time (matplotlib is optional, for the plots). The Rust library uses 9 crates of the Rust ecosystem: ``ndarray``, ``num-complex``, ``rayon``, ``rustfft``, ``serde``, ``serde_json``, ``serde_norway``, ``thiserror``, ``toml``. It links no BLAS, LAPACK or FFTW and builds no C, C++ or Fortran code: the special functions, the quadratures, the linear algebra and the solvers are written in the library, so that ``cargo build`` works on any platform with Rust alone and the results do not change with the version of a numerical library. In ``Cargo.lock``, which also covers the bindings and the benchmarks, the only crates that bind a system library are ``windows-sys``, the operating-system interfaces of Windows.
+The Python package needs ``numpy`` only at run time (matplotlib is optional, for the plots). The Rust library uses 9 crates of the Rust ecosystem: ``ndarray``, ``num-complex``, ``rayon``, ``rustfft``, ``serde``, ``serde_json``, ``serde_norway``, ``thiserror``, ``toml``, and its numerical foundation, dspnum (``dspnum-core``, ``dspnum-math``, ``dspnum-signal``), written the same way. It links no BLAS, LAPACK or FFTW and builds no C, C++ or Fortran code: the special functions, the quadratures, the linear algebra and the solvers are written in the library, so that ``cargo build`` works on any platform with Rust alone and the results do not change with the version of a numerical library. In ``Cargo.lock``, which also covers the bindings and the benchmarks, the only crates that bind a system library are ``windows-sys``, the operating-system interfaces of Windows.
 
 What a user installs to run each library of the :doc:`benchmark <benchmarks>`:
 the run-time requirements (without extras), every distribution they pull in,
@@ -126,7 +126,9 @@ Rust checks memory safety at compile time, and ``unsafe`` code is forbidden in e
    * - Tests
      - Count
    * - Unit tests of the crates
-     - 936
+     - 868
+   * - Unit tests of its foundation, dspnum
+     - 68
    * - Validation tests (against papers, standards and tools)
      - 226
    * - Python tests (functions; many are parametrised)

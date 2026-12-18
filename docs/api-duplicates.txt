@@ -23,7 +23,7 @@ Profile                 2  # comnum_channel::multipath (the TDL power-delay prof
 Receiver                2  # comnum_mimo::receiver (a MIMO detector applied channel use after channel use) / comnum_waveform::ce_ofdm (the choice of CE-OFDM phase demodulator)
 
 # The other names, each with its reason:
-at                      3  # RamanGain::at (the Raman gain at a frequency offset) / wiener::Correlation2d::at (the channel correlation at a time-frequency lag) / stats::Line::at (the ordinate of a line): the value of a function at a point
+at                      2  # RamanGain::at (the Raman gain at a frequency offset) / wiener::Correlation2d::at (the channel correlation at a time-frequency lag): the value of a function at a point
 awgn                    2  # comnum_channel::awgn (adds the noise) / NormalApproximation::awgn (the normal approximation of the AWGN channel)
 base_graph              2  # NrLdpc::base_graph (the base graph of one code block) / nr::transport::TransportBlock::base_graph (the one TS 38.212 Sec. 7.2.2 chooses for a transport block): the same accessor
 shot_variance           2  # PinFetReceiver::shot_variance (signal, interference and ambient light, Komine 2004) / DirectDetectionReceiver::shot_variance (the APD shot noise of one power, Agrawal): the same accessor on two receivers
@@ -33,33 +33,27 @@ bits                    4  # source::bits (random bits) / the bits of a sequence
 block                   2  # Interleaver::block (the row-column interleaver) / PilotPattern::block (the pilot pattern of whole symbols)
 bussgang                2  # Rapp::bussgang and Saleh::bussgang are thin wrappers of comnum_dsp::nonlinear::bussgang_of, the kernel of nonlinear::bussgang
 check_link              2  # blocks::check_link is the thin wrapper of schema::check_link on the registry, as json_schema
-coefficients            3  # getters of different objects: the taps of a predistorter, the arm coefficients of a Mach-Zehnder modulator, the cosine-sum terms of a Window
+coefficients            2  # getters of different objects: the taps of a predistorter, the arm coefficients of a Mach-Zehnder modulator
 constellation           8  # the constellation of three standards (dvbs2, dvbt, nr), their accessors, and comnum.plot.constellation (a plot)
 data_res                2  # ofdm::link::OfdmFrame::data_res (the data REs of a generic grid) / nr::pdsch::Pdsch::data_res (those of a PDSCH slot, TS 38.211 Sec. 7.3.1.5): the same notion on two grids
 decode                 13  # the decoder of each code (BCH, RS, OSTBC, differential, the FEC of the standards, the BCH of LTE): one verb, different codes / ais::message::decode (the fields of an AIS message)
 deinterleave            2  # Interleaver::deinterleave (a permutation) / dvbt::InnerInterleaver::deinterleave (the LLRs of a DVB-T symbol): the same verb
-fit                     3  # MemoryPolynomial::fit (a least-squares predistorter), Mlse::fit (the mean sample of every pattern) and stats::Line::fit (the least-squares line): the same verb on three models
-eigenvalues             2  # linalg::eigenvalues (the eigenvalues of any complex matrix, Hessenberg + QR) / estimation::LowRank::eigenvalues (a getter: the stored spectrum of a Hermitian correlation)
+fit                     2  # MemoryPolynomial::fit (a least-squares predistorter) and Mlse::fit (the mean sample of every pattern): the same verb on two models
 from_table              2  # ofdm grid tables and Mlse::from_table (the branch samples of a trellis): the same verb on two types
 min_distance            2  # Constellation::min_distance (between points) and Mlse::min_distance (between paths of a window): the same notion on two types
 detect                  7  # differential::detect, ofdm::detection::detect (per RE), OfdmFrame::detect (calls the former), Gamp::detect, Photodiode::detect, Dsss::detect (calls a detector of comnum-mimo on the signature matrix), Mlse::detect (the Viterbi kernel of comnum-math on the channel trellis)
 encode                 10  # the encoder of each code (BCH, RS, trellis, OSTBC, differential, the FEC of the standards): one verb, different codes
 energies                3  # Css::energies / Fhss::energies: the energies of the candidates of a noncoherent receiver, by two different transforms (dechirp and DFT; the DFT bins of a hop); Fsk::energies (the correlations with the tones at any number of samples per symbol)
-energy                  2  # Constellation::energy calls comnum_math::power on its points
-ensure                  2  # comnum_core::ensure (an error unless a condition holds) / SamplingCheck::ensure (the sampling conditions of a split-step run)
 estimate                8  # the estimators of different quantities (OFDM channel, MIMO channel, symbols, cumulants); OfdmFrame::estimate calls the OFDM kernel
 fft_len                 3  # Ofdm::fft_len (the IFFT of a configured modulator, L N) / ofdm::dvbt::Mode::fft_len (the FFT of a DVB-T mode) / ofdm::lte::fft_len (the usual FFT of an LTE bandwidth)
 checksum                2  # Crc::checksum (the parity bits of a CRC) / ais::nmea::checksum (the exclusive-or checksum of an NMEA sentence)
-filter                  3  # fft::filter (circular, by a frequency response) / Fir::filter (linear FIR) / Ofdm::filter (keeps the active subcarriers)
 frame                   3  # Dvbs2Fec::frame (the frame size) / Dvbt::frame (the OFDM frame structure): accessors / hdlc::frame (the bits of an HDLC frame)
 frequency_correlation   2  # Tdl::frequency_correlation calls comnum_dsp::estimation::frequency_correlation
 metric                  2  # ConditionResult::metric (the estimate of a metric in a result) / verify::Expectation::metric (the name of the metric an expectation checks): an accessor
 pulse                   2  # Fbmc::pulse / Ofdm::pulse: the sampled pulse of a symbol of each modem (the columns of G for comnum_waveform::sir)
 from_bits               2  # BigUint::from_bits (an integer of its bits) / lte::mib::Mib::from_bits (the fields of a MIB): the inverse of to_bits
-identity                2  # linalg::identity (the identity matrix) / Puncturer::identity (the pattern that keeps every bit)
 inner_decode            2  # Dvbs::inner_decode / Dvbt::inner_decode: the same step (the bytes after the Viterbi decoder) of two standards
 interleaver             2  # TurboCode::interleaver / ccsds::CcsdsTurbo::interleaver: the permutation of the second encoder of two turbo codes
-inverse                 2  # Fft::inverse (the inverse transform) / gf2::Matrix::inverse (the inverse of a binary matrix): the same word in two fields
 json_schema             3  # blocks::json_schema is the thin wrapper of schema::json_schema on the registry; ParamInfo::json_schema is that of one parameter
 k_factor_db             2  # cdl::tables (the K-factor of a CDL profile) / multipath::Echoes (of a static channel of echoes)
 ldpc                    2  # Dvbs2Fec::ldpc / ccsds::CcsdsLdpc::ldpc: accessors of the LDPC code of two standards
@@ -76,10 +70,8 @@ n_subcarriers           2  # ResourceGrid::n_subcarriers / lte::Carrier::n_subca
 number                  2  # comnum_sim::json::number (a JSON number) / Modcod::number (the MODCOD field)
 occupied_bandwidth      2  # the closed forms of two waveforms, CE-OFDM and CSS
 ofdm                    2  # Dvbt::ofdm (the modulator of a link) / ofdm::dvbt::DvbtFrame::ofdm (builds it for a guard interval)
-plan                    2  # fft::plan (a transform prepared for a size) / wiener::Wiener2d::plan (an interpolator factored for its positions): the same verb, an operator prepared once and applied many times
-power                   2  # comnum_math::power / Signal::power and DualPol::power (comnum-core, which cannot depend on comnum-math, a crate of its layer)
 profile                 6  # the timing profile of a campaign (comnum-spec, and its Python accessors) / GnModel::profile and LumpedRaman::profile (the Raman profile of a span, of a module: both call Raman::solve)
-psd                     4  # comnum_dsp::spectrum::psd (Welch) / ce_ofdm::theory::psd (a closed form) / comnum.plot.psd (draws the former)
+psd                     3  # ce_ofdm::theory::psd and gn::psd (closed forms) / comnum.plot.psd (draws the Welch density of dspnum)
 pss                     2  # ofdm::nr::pss (the BPSK m-sequence of length 127 of NR) / ofdm::lte::pss (the Zadoff–Chu sequence of length 62 of LTE): the PSS of two standards
 puncturer               2  # Punctured::puncturer and PuncturedTurbo::puncturer (the pattern of a punctured code) / InnerRate::puncturer (the pattern of a code rate of DVB)
 receive                 3  # nr::pdsch::Pdsch::receive (the LLRs of a PDSCH slot) / fm::rds::receive (the groups and the station of an RDS): the receiver of two systems / ais::receive (the packets of an AIS channel)
@@ -100,7 +92,6 @@ symbol_len              2  # Css::symbol_len / Fhss::symbol_len: the samples per
 trace                   2  # comnum.Chain.trace (Python: a copy of the frame after every block of a chain) / comnum_spec::Spec::trace (the signals at the scope blocks of one trial of a specification): the same verb on different types
 specular                2  # Profile::specular (the delay and power of the specular component of a profile) / Tdl::specular (its tap index and normalised power in a built channel)
 sss                     2  # ofdm::nr::sss (the Gold sequence of length 127 of NR) / ofdm::lte::sss (the two interleaved m-sequences of LTE): the SSS of two standards
-stream                  2  # comnum_core::rng::stream (a generator) / Signal::stream (a slice of a signal)
 symbol                  2  # css (a chirp symbol) / ofdm::dvbt::DvbtFrame::symbol (the cells of a DVB-T symbol)
 symbols                 4  # source::symbols (random symbols) / the symbols of labels, of a training sequence, of the DMRS
 symbols_len             2  # Dvbs::symbols_len / Dvbt::symbols_len: the symbols of a burst of two standards
@@ -115,7 +106,6 @@ with_sample_rate        2  # Fbmc / Cpm: the same builder of the sample rate on 
 add                     4
 amplify                 3
 ase_psd                 2
-below                   2
 bind                    2
 bit_map                 2
 bits_per_symbol         3
@@ -134,7 +124,7 @@ draw                    6
 field                   4
 frequency_response      3
 from_json               4
-from_name              17
+from_name              16
 from_rows               2
 generator               2
 ideal                   2
@@ -161,9 +151,8 @@ n_tx                    4
 names                   2
 nearest                 2
 noise_variance          3
-order                   4  # Iir::order (the filter order), Constellation::order, the differential and GF(2^m) orders: accessors of different objects
-period                  4
-phase                   2
+order                   3  # Constellation::order, the differential and GF(2^m) orders: accessors of different objects
+period                  3
 phase_response          2
 position                2  # ais::message::Message::position (the position of a report) / fm::rds::Offset::position (the position of a block in a group)
 points                  3
@@ -174,19 +163,17 @@ rate                   12
 record                  2
 rows                    2
 run_dual                2
-sample_rate             8
-set_streams             2
+sample_rate             7
 subcarrier              2
 t                       2
-taps                    6
+taps                    5
 trellis                 3
 trial                   2
-uniform                 5
+uniform                 4
 value                   3
 values                  3
 variance                2
 with_list               2
-forward                 2  # fft::forward (the transform) and viterbi::forward (the add–compare–select recursion)
 next                    2  # Trellis::next (a table) and StateMachine::next (the transition of the kernel the trellis is built on)
 viterbi                 2  # comnum_fec::conv::viterbi (LLRs of a code) is a thin wrapper of comnum_math::viterbi::viterbi (any branch metrics)
 sova                    2  # comnum_fec::conv::sova (LLRs of a code) is a thin wrapper of comnum_math::viterbi::sova

@@ -14,6 +14,10 @@ in [docs/adr/](docs/adr/). Read the guide before adding a block or a crate.
   `comnum-metrics` (ADR 0007) and `comnum-mimo` (ADR 0008) towards `comnum-mapping`,
   `comnum-waveform → comnum-mimo` (ADR 0009) and `comnum-spec → comnum-systems` (ADR 0010). A new
   edge needs an ADR.
+- **Foundation:** the generic numerics are the crates of dspnum (`dspnum-core`,
+  `dspnum-math`, `dspnum-signal`, repository `../dspnum-rs`), re-exported at their former
+  `comnum_*` paths (ADR 0017); a block that means neither a link nor a sensor goes
+  there, with its NumPy/SciPy comparison.
 - **Placement:** put code by what it does in the chain; if it depends on a specific
   waveform, it lives under that waveform; if something else could reuse it, it moves
   one layer down. Numerical method without communication meaning → `comnum-math`; type or

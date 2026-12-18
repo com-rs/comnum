@@ -281,7 +281,7 @@
     - closed_form: "card [`tse1999_fig1`](../validation/cards/tse1999_fig1.yaml): the SIR of the MMSE receiver, of the conventional receiver and of the decorrelator for random signatures (Tse & Hanly, *IEEE Trans. Inf. Theory* 45(2), 1999, eq. (9), Proposition 3.3, Theorem 7.2), mean of 100 draws within 0.15 dB of the limit at N = 128 (Fig. 1) and the 80 users of Fig. 2 from 14.6 to 17.5 dB around 15.92 dB"
     - curve: "card [`verdu1999_fig1`](../validation/cards/verdu1999_fig1.yaml): the large-system spectral efficiencies of Verdú & Shamai (*IEEE Trans. Inf. Theory* 45(2), 1999), eqs. (9)–(12) to 1e-9 and six points of Fig. 1 within its reading (0.07 bit/chip)"
     - closed_form: "card [`lupas1989_ber`](../validation/cards/lupas1989_ber.yaml): eight users on Gold codes of length 31, the simulated BER of the conventional receiver and of the decorrelator within the sampling error (0.2 % and 3.4 %) of the exact error rates; card [`proakis2008_rake`](../validation/cards/proakis2008_rake.yaml): a rake of one to three fingers over three Rayleigh paths within 4 % of maximal-ratio combining"
-    - closed_form: "`crates/comnum-math/src/sequences.rs::gold_codes_have_the_three_correlation_values_of_gold_1967`, `::kasami_codes_have_the_three_correlation_values_of_the_small_set`, `::every_tabulated_polynomial_is_primitive`, `::barker_codes_have_unit_aperiodic_sidelobes` (the correlation theorems of Gold 1967 and of Sarwate & Pursley 1980, exhaustively on the sets generated)"
+    - closed_form: "`dspnum-math/src/sequences.rs::gold_codes_have_the_three_correlation_values_of_gold_1967`, `::kasami_codes_have_the_three_correlation_values_of_the_small_set`, `::every_tabulated_polynomial_is_primitive`, `::barker_codes_have_unit_aperiodic_sidelobes` (the correlation theorems of Gold 1967 and of Sarwate & Pursley 1980, exhaustively on the sets generated)"
     - self: "`crates/comnum-waveform/src/dsss/mod.rs::every_multiuser_detector_recovers_the_symbols_without_noise`, `::despreading_divides_a_tone_jammer_by_the_processing_gain`, `::the_rake_combines_the_paths_with_their_gains`; `tests/test_waveform.py::test_dsss_codes_cdma_receivers_and_rake`"
   gaps: "• synchronous users and chip-rate sampling only: no asynchronous CDMA (aperiodic correlations, the Gaussian approximations of Pursley 1977), no chip pulse shaping, no code acquisition or tracking<br>• short codes (one period per symbol): no long scrambling code over several symbols, no variable spreading factor (OVSF)<br>• the rake receiver takes the delays and gains of the paths: no path search, no channel estimation<br>• frequency hopping is not implemented<br>• Lupas & Verdú 1989, Gold 1967 and Sarwate & Pursley 1980 are not in `references/`: their results are checked as theorems, not against their figures"
 - theme: Waveforms
@@ -333,7 +333,7 @@
   summary: "Vakilian et al. 2013 Fig. 3(b)"
   evidence:
     - curve: "`validation/tests/multicarrier/vakilian2013.rs` (Vakilian et al., *Proc. IEEE Globecom Workshops*, 2013, Fig. 3(b): the spectrum of one resource block against OFDM)"
-    - self: "`crates/comnum-waveform/src/ufmc.rs::the_sub_bands_are_orthogonal_and_the_filters_unit_energy`, `::the_sidelobes_fall_faster_than_those_of_ofdm`; the Dolph–Chebyshev filter against SciPy (`crates/comnum-dsp/src/window.rs::chebyshev_is_that_of_scipy`)"
+    - self: "`crates/comnum-waveform/src/ufmc.rs::the_sub_bands_are_orthogonal_and_the_filters_unit_energy`, `::the_sidelobes_fall_faster_than_those_of_ofdm`; the Dolph–Chebyshev filter against SciPy in dspnum (`chebyshev_is_scipy_chebwin` of its NumPy/SciPy oracle)"
   gaps: "• the skirt of UFMC lies 5–7 dB above Fig. 3(b) of Vakilian et al. between 2 and 14 subcarriers (one realisation on the figure, its filter not fully specified)<br>• no error rate against a published curve"
 - theme: Waveforms
   name: "OTFS and the delay–Doppler channel"
@@ -608,7 +608,7 @@
   evidence:
     - recording: "OptiCommPy 0.11 on a random grid: card [`opticommpy_grid`](../validation/cards/opticommpy_grid.yaml) (37 RRC and RC pulses with the singular samples of the RRC and the roll-off of 1 to 4.3e-14 of their peak, 23 FIR filterings, filters longer than the signal included, 20 low-pass FIRs)"
     - recording: "OptiCommPy 0.11, recorded: `tests/oracle/test_oracle.py::test_pulse_shape_even_lengths`, `::test_pulse_shape_odd_length_sits_on_the_samples`, `::test_fir_filter`, `::test_low_pass_fir`, `::test_moving_average`, `::test_upsample_and_decimate`"
-    - self: "`crates/comnum-dsp/src/filter.rs::rrc_pair_is_nyquist_on_a_periodic_block`, `::rc_taps_are_nyquist`"
+    - self: "`dspnum-signal/src/filter.rs::rrc_pair_is_nyquist_on_a_periodic_block`, `::rc_taps_are_nyquist`"
   gaps: "`resample_fft` and `delay_fft`: self-consistency only"
 - theme: Receiver DSP
   name: "Carrier recovery"

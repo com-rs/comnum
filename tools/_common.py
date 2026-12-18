@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import json
 import re
 import shutil
 import subprocess
@@ -61,11 +62,42 @@ def defines(file: Path, name: str) -> bool:
     return re.search(pattern, text, re.MULTILINE) is not None
 
 
+# The crates of the foundation, dspnum (ADR 0017): a test of theirs is cited as
+# `dspnum-math/src/sequences.rs::name`, the path in the crate as Cargo resolved it.
+FOUNDATION = ("dspnum-core", "dspnum-math", "dspnum-signal")
+
+
+@functools.cache
+def foundation_dirs() -> dict[str, Path]:
+    """The directory of every crate of dspnum that comnum depends on, from `cargo
+    metadata`: the checkout of a path dependency, the source of the registry once
+    published (the unit tests are published with the sources)."""
+    out = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--offline"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    packages = json.loads(out.stdout)["packages"]
+    return {p["name"]: Path(p["manifest_path"]).parent for p in packages if p["name"] in FOUNDATION}
+
+
+def cited_file(path: str) -> Path:
+    """The file of a cited path: in this repository, or in a crate of dspnum when the
+    path starts with its name."""
+    crate, _, rest = path.partition("/")
+    if crate in FOUNDATION:
+        return foundation_dirs()[crate] / rest
+    return ROOT / path
+
+
 def missing_test(path: str, name: str = "") -> str | None:
     """Why the test `path::name` cited by `validation/literature.yaml` or
     `validation/maturity.yaml` does not exist, None when it does: `path` must exist and,
-    with a `name`, define its last part (`tests::name` is found as `name`)."""
-    file = ROOT / path
+    with a `name`, define its last part (`tests::name` is found as `name`). A path that
+    starts with a crate of dspnum is looked for in that crate."""
+    file = cited_file(path)
     if not file.exists():
         return f"no file {path}"
     if name and file.is_file() and not defines(file, name.split("::")[-1]):

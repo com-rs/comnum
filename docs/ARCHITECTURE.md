@@ -47,7 +47,12 @@ revisit the principles before bending the structure.
 ## Workspace layout
 
 The workspace has five layers: foundation, signal processing, link blocks, simulation
-and integration. Every crate is published under the `com-` prefix and re-exported by
+and integration. Below them, the generic numerics (the FFT, the linear algebra, the
+special functions, the statistics, the windows, the spectra, the filters, the
+resampling, the generator, the error type, `Signal`) are the crates of dspnum
+(`dspnum-core`, `dspnum-math`, `dspnum-signal`, the repository `dspnum-rs`), shared with
+sennum and re-exported by `comnum-core`, `comnum-math`, `comnum-dsp` and
+`comnum-metrics` at their former paths (ADR 0017). Every crate is published under the `com-` prefix and re-exported by
 the facade `comnum`, so users write `comnum::fec::ldpc` rather than `comnum_fec::ldpc`.
 
 ```text
@@ -131,16 +136,16 @@ contain" column is as binding as the first one.
 
 | Crate | Layer | Owns | Must not contain | Depends on |
 | --- | --- | --- | --- | --- |
-| `comnum-core` | 0 | Signal containers, verb traits, unit newtypes and the decibel conversions, the generator and its streams, the error type | Any algorithm; any heavy dependency | `num-complex`, `ndarray`, `thiserror` |
-| `comnum-math` | 0 | Special functions (`erfc`, `erfcinv`, `qfunc`, `qfuncinv`, `diric`), Simpson, Gauss–Hermite and Gauss–Legendre quadrature, FFT plans and their unitary and centred forms, complex linear algebra (tridiagonal systems included), vectors of 3-D space, nearest-point search, the NLSE split-step solvers, GF(2) and GF(2^m), exact integers, Gray code, LFSR sequences, bisection and golden-section search, decibels, entropy | Communication semantics (no "symbol", no "channel") | `comnum-core`, `rustfft` |
-| `comnum-dsp` | 1 | Waveform-agnostic signal processing: filters, resampling, cyclic prefixes and frequency shifts, synchronisation, equalisation, estimation, interpolation, spectral estimation, cyclostationary analysis, memoryless nonlinearities driven by Gaussian signals (Bussgang), compensation, predistortion | Code that assumes a specific waveform or standard | 0 |
+| `comnum-core` | 0 | Signal containers, verb traits, unit newtypes and the decibel conversions, the generator and its streams, the error type | Any algorithm; any heavy dependency | `dspnum-core`, `num-complex`, `ndarray`, `thiserror` |
+| `comnum-math` | 0 | Special functions (`erfc`, `erfcinv`, `qfunc`, `qfuncinv`, `diric`), Simpson, Gauss–Hermite and Gauss–Legendre quadrature, FFT plans and their unitary and centred forms, complex linear algebra (tridiagonal systems included), vectors of 3-D space, nearest-point search, the NLSE split-step solvers, GF(2) and GF(2^m), exact integers, Gray code, LFSR sequences, bisection and golden-section search, decibels, entropy | Communication semantics (no "symbol", no "channel") | `comnum-core`, `dspnum-math`, `rustfft` |
+| `comnum-dsp` | 1 | Waveform-agnostic signal processing: filters, resampling, cyclic prefixes and frequency shifts, synchronisation, equalisation, estimation, interpolation, spectral estimation, cyclostationary analysis, memoryless nonlinearities driven by Gaussian signals (Bussgang), compensation, predistortion | Code that assumes a specific waveform or standard | 0, `dspnum-signal` |
 | `comnum-fec` | 2 | Channel codes (the 5G NR LDPC and polar codes included), CRC, scrambling, interleaving, puncturing, distribution matching, finite-length bounds | Modulation or channel knowledge beyond LLR input | 0 |
 | `comnum-mapping` | 2 | Constellations, labelling, hard and soft demapping, differential PSK, sources, the closed forms of error and information rates (BICM cutoff rates, imperfect channel estimates included) | Pulse shaping or framing | 0 |
 | `comnum-waveform` | 2 | Time–frequency structure: OFDM and its grid, PAPR, CE-OFDM, CPM, CSS, FBMC/OQAM, UFMC, OTFS | Channel models; MIMO detection algorithms | 0, 1, `comnum-mapping`, `comnum-mimo` (ADR 0009) |
 | `comnum-mimo` | 2 | Detection (message passing included), the receiver of a link, space-time codes, precoding, capacity | Waveform-specific resource mapping | 0, `comnum-mapping` (ADR 0008) |
 | `comnum-channel` | 2 | Propagation media: AWGN, fading, spatial correlation, TDL and CDL multipath, delay–Doppler channels, optical fibre, optical wireless (indoor rooms, free-space optics) | Component non-idealities | 0, 1 |
 | `comnum-hardware` | 2 | Transmitter and receiver non-idealities, electrical and optical: amplifiers, oscillators, IQ imbalance, converters, lasers, modulators, photodiodes | Propagation effects | 0, 1 |
-| `comnum-metrics` | 2 | Error counts and rates, SNR, EVM, information rates, metrics of spectra (ACLR), blind estimates (cumulants, modulation classification, the SNR), the frequency stability of oscillators (Allan variances) | Simulation control flow | 0, 1, `comnum-mapping` (ADR 0007) |
+| `comnum-metrics` | 2 | Error counts and rates, SNR, EVM, information rates, metrics of spectra (ACLR), blind estimates (cumulants, modulation classification, the SNR), the frequency stability of oscillators (Allan variances) | Simulation control flow | 0, 1, `comnum-mapping` (ADR 0007), `dspnum-math` |
 | `comnum-sim` | 3 | Monte Carlo engine, grids, stopping rules, callbacks, loggers, statistics | Physical-layer algorithms | 0 (`rayon`) |
 | `comnum-spec` | 4 | Specifications, their blocks and registry, verification, operating-point search, recordings I/O, the `comnum` command (ADR 0004) | Algorithms of the blocks (they live in layers 0–2) | 0–3, `comnum-systems` (ADR 0010); `serde`, `serde_json`, `serde_norway` (YAML), `toml` |
 | `comnum-systems` | 4 | Chains of standards and assemblies of several layer-2 crates: `dvbs2` (with its FEC), `pas` | New algorithms (they belong in layers 1–2) | 0–2 |
@@ -166,6 +171,9 @@ reuse it, it moves one layer down.**
 
 Apply the questions in order and stop at the first "yes":
 
+0. Does it mean neither a link nor a sensor (a numerical method, a window, a filter, a
+   spectrum), and does comnum or sennum need it now? → dspnum (ADR 0017), re-exported
+   here at the path it would have had.
 1. Is it a numerical method with no communication meaning? → `comnum-math`.
 2. Is it a type or trait every block needs? → `comnum-core`.
 3. Does it only make sense for one waveform or standard, or does it assemble several

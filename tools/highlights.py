@@ -29,7 +29,7 @@ from pathlib import Path
 
 import maturity_table
 import yaml
-from _common import ROOT, md_to_rst, rst_table, splice, write_or_check
+from _common import ROOT, foundation_dirs, md_to_rst, rst_table, splice, write_or_check
 from benchmarks_page import CASE_NAMES, RESULTS, SCENARIOS, case_results, load, runs_by
 
 README = ROOT / "README.md"
@@ -58,11 +58,13 @@ FOOTPRINT_NAMES = {
 
 def rust_dependencies() -> list[str]:
     """The external crates of the library (the workspace dependencies but the
-    benchmark harness)."""
+    benchmark harness and dspnum, the foundation of the family)."""
     manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
     deps = manifest["workspace"]["dependencies"]
     return sorted(
-        n for n in deps if not n.startswith("com") and n not in {"criterion", "pyo3", "numpy"}
+        n
+        for n in deps
+        if not n.startswith(("com", "dspnum")) and n not in {"criterion", "pyo3", "numpy"}
     )
 
 
@@ -101,6 +103,9 @@ def tests() -> dict[str, int]:
     python = sorted((ROOT / "tests").rglob("test_*.py"))
     return {
         "rust": count(r"^\s*#\[test\]", crates),
+        "foundation": count(
+            r"^\s*#\[test\]", sorted(f for d in foundation_dirs().values() for f in d.rglob("*.rs"))
+        ),
         "validation": count(r"^\s*#\[test\]", validation),
         "python": count(r"^def test_", python),
     }
@@ -308,7 +313,8 @@ def lightweight_section(f: dict) -> list[str]:
         "(matplotlib is optional, for the plots). The Rust library uses "
         f"{len(f['rust'])} crates of the Rust ecosystem: "
         + ", ".join(f"``{c}``" for c in f["rust"])
-        + ". It links no BLAS, LAPACK or FFTW and builds no C, C++ or Fortran code: the "
+        + ", and its numerical foundation, dspnum (``dspnum-core``, ``dspnum-math``, "
+        "``dspnum-signal``), written the same way. It links no BLAS, LAPACK or FFTW and builds no C, C++ or Fortran code: the "
         "special functions, the quadratures, the linear algebra and the solvers are "
         "written in the library, so that ``cargo build`` works on any platform with Rust "
         "alone and the results do not change with the version of a numerical library."
@@ -418,6 +424,7 @@ def safe_section(f: dict) -> list[str]:
             ["Tests", "Count"],
             [
                 ["Unit tests of the crates", str(t["rust"])],
+                ["Unit tests of its foundation, dspnum", str(t["foundation"])],
                 ["Validation tests (against papers, standards and tools)", str(t["validation"])],
                 ["Python tests (functions; many are parametrised)", str(t["python"])],
             ],

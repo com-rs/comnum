@@ -822,7 +822,7 @@
   tests:
     - validation/tests/fiber/foggi2006.rs::foggi_2006_fig_6_the_amplified_ook_receiver_without_dispersion
     - crates/comnum-dsp/src/equalizer/mlse.rs::the_chi_square_metric_decides_as_the_euclidean_one_at_high_snr_and_checks_its_inputs
-    - crates/comnum-dsp/src/filter.rs::the_bessel_response_is_three_db_at_the_cut_off_and_follows_its_prototype
+    - dspnum-signal/src/filter.rs::the_bessel_response_is_three_db_at_the_cut_off_and_follows_its_prototype
   badge: orange
   not_covered: "the order of the optical filter is read as that of the band-pass (a 2nd-order low-pass on the envelope; the 4th-order low-pass reading costs 0.65 dB, outside the tolerance); the chi-square metric at 10.4 dB is a factor 1.75 above the figure (the asymptote of the Bessel function); Fig. 15 (the OSNR penalty at 1e-12 versus the chromatic dispersion index, from the bounds of Sec. V) is not reproduced: at 1e-4 and gamma up to 0.4 the MLSD gains nothing over the threshold receiver; the PMD figures (5-14, 17), the oversampled receiver (Sec. IV) and the bounds (Sec. V, eqs. (16)-(30)) are not implemented"
 - id: forney1972
@@ -1694,10 +1694,10 @@
   module: comnum_math::sequences
   tested: "the three correlation values {-1, -t, t - 2}, t = 1 + 2^floor((r+2)/2), of the Gold sets of order 3, 5, 6, 7 (every pair and every lag) and of the preferred pairs of order 9, 10, 11; the values {-1, -s, s - 2} of the small Kasami sets of order 4, 6, 8; the two-valued autocorrelation of the m-sequences; the 15 tabulated polynomials are primitive (period 2^r - 1); the Barker codes have unit aperiodic sidelobes"
   tests:
-    - crates/comnum-math/src/sequences.rs::gold_codes_have_the_three_correlation_values_of_gold_1967
-    - crates/comnum-math/src/sequences.rs::kasami_codes_have_the_three_correlation_values_of_the_small_set
-    - crates/comnum-math/src/sequences.rs::every_tabulated_polynomial_is_primitive
-    - crates/comnum-math/src/sequences.rs::barker_codes_have_unit_aperiodic_sidelobes
+    - dspnum-math/src/sequences.rs::gold_codes_have_the_three_correlation_values_of_gold_1967
+    - dspnum-math/src/sequences.rs::kasami_codes_have_the_three_correlation_values_of_the_small_set
+    - dspnum-math/src/sequences.rs::every_tabulated_polynomial_is_primitive
+    - dspnum-math/src/sequences.rs::barker_codes_have_unit_aperiodic_sidelobes
   badge: orange
   not_covered: "the papers are not in references/: the theorems are checked exhaustively on the sets generated, not against their tables; the large Kasami set, the aperiodic correlation parameters of asynchronous CDMA"
 - id: eun1997
@@ -1870,11 +1870,10 @@
 - id: scipy
   area: Reference implementations
   ref: "SciPy 1.18 (values recorded in the tests)"
-  module: comnum_math, comnum_dsp::{window, interpolation, spectrum}, comnum_metrics::spectrum
-  tested: "gammaln, gammainc, exp1, erf, i0e, j0; chebwin; CubicSpline (not-a-knot); Welch's density and the averaged periodogram of welch (48 densities: three signals, segments of 64 to 1000 samples, odd ones included, two rates) to 2e-15 of the largest bin, the ACLR of its density to 1e-14 dB, the CCDF of ecdf to 6e-17 (recorded outputs, tests/oracle/scipy_spectrum.json)"
+  module: comnum_dsp::{interpolation, spectrum}, comnum_metrics::spectrum
+  tested: "CubicSpline (not-a-knot); Welch's density and the averaged periodogram of welch (48 densities: three signals, segments of 64 to 1000 samples, odd ones included, two rates) to 2e-15 of the largest bin, the ACLR of its density to 1e-14 dB, the CCDF of ecdf to 6e-17 (recorded outputs, tests/oracle/scipy_spectrum.json)"
   tests:
-    - crates/comnum-math/src/lib.rs::gamma_e1_and_erf_against_scipy
     - tests/oracle/test_scipy_spectrum.py
-    - crates/comnum-dsp/src/window.rs::chebyshev_is_that_of_scipy
     - crates/comnum-dsp/src/interpolation.rs::the_spline_is_that_of_scipy_with_not_a_knot_ends
   badge: green
+  not_covered: "the foundation that comnum re-exports (the special functions, the windows, the FFT, the linear algebra, the filters, the spectra) is compared with NumPy 2.5.5 and SciPy 1.18.1 in dspnum, function by function (its NumPy/SciPy oracle and docs/CORRESPONDENCE.md)"

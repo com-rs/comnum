@@ -108,9 +108,11 @@ def load() -> list[dict]:
     return entries
 
 
-# a path of the repository in inline code, with an optional `::name` of a test
+# a path of the repository, or of a crate of dspnum, in inline code, with an optional
+# `::name` of a test
 CITED = re.compile(
-    r"`((?:crates|validation|tests|specs|bindings|python|docs|benchmarks)/[^`\s:]+)(?:::([\w:]+))?`"
+    r"`((?:crates|validation|tests|specs|bindings|python|docs|benchmarks|dspnum-core|dspnum-math|dspnum-signal)"
+    r"/[^`\s:]+)(?:::([\w:]+))?`"
 )
 
 
