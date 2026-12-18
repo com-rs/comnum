@@ -6,6 +6,8 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-18
+
 ### Changed
 
 - The foundation moves to dspnum, a repository of its own ([com-rs/dspnum](https://github.com/com-rs/dspnum)) with the history
