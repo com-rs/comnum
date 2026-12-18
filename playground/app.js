@@ -14,7 +14,7 @@ const ui = {
   list: $("spec-list"), run: $("run"), stop: $("stop"), status: $("status"), engine: $("engine"),
   error: $("error"), xAxis: $("x-axis"), metric: $("metric"), logY: $("log-y"),
   plot: $("plot"), plotTabs: $("plot-tabs"), chain: $("chain"), plotControls: $("curve-controls"), version: $("version"), caption: $("caption"), traceControls: $("trace-controls"), traceCondition: $("trace-condition"), wavControls: $("wav-controls"), wavBaud: $("wav-baud"), wavCarrier: $("wav-carrier"), wavExport: $("wav-export"), terminal: $("terminal"), clear: $("clear"),
-  tabName: $("tab-name"), share: $("share"), openName: $("open-name"), theme: $("theme"),
+  tabName: $("tab-name"), python: $("python"), share: $("share"), openName: $("open-name"), theme: $("theme"),
   sidebar: $("sidebar"), backdrop: $("sidebar-backdrop"), explorerOpen: $("explorer-toggle"), explorerClose: $("explorer-close"),
   splitH: $("split-h"), splitV: $("split-v"), workbench: document.querySelector(".workbench"), editorArea: document.querySelector(".editor-area"),
 };
@@ -294,6 +294,11 @@ function open(s, pushUrl) {
   setText(s.text);
   ui.tabName.textContent = `${s.name}.yaml`;
   ui.openName.textContent = s.path;
+  // a specification that has a Python script in the documentation names it in a
+  // comment, `# Python: <url>`: the button opens it
+  const python = /^#\s*Python:\s*(https:\/\/\S+)/m.exec(s.text);
+  ui.python.hidden = !python;
+  if (python) ui.python.href = python[1];
   for (const b of ui.list.querySelectorAll(".tree-item")) b.setAttribute("aria-current", b.dataset.path === s.path);
   if (pushUrl) history.replaceState(null, "", `?spec=${encodeURIComponent(s.name)}`);
 }

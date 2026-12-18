@@ -266,6 +266,8 @@ button.tab:hover { color: var(--fg); }
   font-size: 12.5px; font-weight: 500; color: var(--fg); border: 1px solid transparent;
 }
 .action:hover:not(:disabled) { background: var(--hover); }
+a.action { text-decoration: none; }
+a.action[hidden] { display: none; }
 .action.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .action.primary:hover:not(:disabled) { background: #2369bf; }
 .plot-controls label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }

@@ -10,6 +10,9 @@
 # the block); with 3e-3 it has converged by the second half, which has no error. Two passes over the block, the metrics on its second half.
 # frame_sync removes the phase that a blind equaliser cannot know.
 # In the playground, the selector "traced" above a scope tab chooses the step.
+#
+# The same link in Python, error for error: docs/python/chains/plot_08_equalisation.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_08_equalisation.html
 name: tutorial_equalisation
 description: QPSK through a multipath channel, with and without an adaptive equaliser
 seed: 5

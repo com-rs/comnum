@@ -7,6 +7,9 @@
 # phase trellis (cpm_rx) handles, at an Eb/N0 of 8 dB: no error out of 4096 bits for
 # BT = 100, 6 and 9 errors for 0.5 and 0.3.
 # In the playground, the selector "traced" above a scope tab chooses BT.
+#
+# The same link in Python, error for error: docs/python/chains/plot_12_cpm.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_12_cpm.html
 name: tutorial_cpm
 description: Constant-envelope MSK and GMSK, their spectra and phase trajectories
 seed: 9

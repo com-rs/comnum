@@ -12,6 +12,7 @@ results/
 !benchmarks/libraries/results/
 docs/python/_build/
 docs/python/auto_basics/
+docs/python/auto_chains/
 docs/python/auto_examples/
 docs/python/gen_modules/
 docs/python/auto_tutorials/

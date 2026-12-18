@@ -1,5 +1,7 @@
 """Declarative campaigns from Python: the specifications of ``specs/``."""
 
+import warnings
+
 import pytest
 from conftest import SPECS
 
@@ -134,3 +136,33 @@ def test_variables_inside_strings_are_substituted_on_both_runners():
     assert comnum.block._resolve(p["c"], {}) == "$5"
     with pytest.raises(ValueError, match="unknown variable"):
         comnum.block._resolve("${a}_${b}", {"a": 1})
+
+
+# --- the gallery "Along the chain": one Python script per tutorial specification -----
+
+CHAINS = SPECS.parent / "docs" / "python" / "chains"
+
+
+def _tutorials() -> list[str]:
+    return sorted(p.stem for p in (SPECS / "tutorial").glob("*.yaml"))
+
+
+@pytest.mark.parametrize("stem", _tutorials())
+def test_every_tutorial_specification_and_its_script_name_each_other(stem):
+    script = CHAINS / f"plot_{stem}.py"
+    assert script.exists(), f"specs/tutorial/{stem}.yaml has no script {script.name}"
+    spec = (SPECS / "tutorial" / f"{stem}.yaml").read_text(encoding="utf-8")
+    assert f"# Python: https://com-rs.github.io/comnum/auto_chains/plot_{stem}.html" in spec
+    assert f'"{stem}.yaml"' in script.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("script", sorted(CHAINS.glob("plot_*.py")), ids=lambda p: p.stem)
+def test_the_scripts_of_the_chains_give_the_numbers_of_their_specifications(script):
+    """Every script of docs/python/chains runs, and its last section asserts that it
+    finds the numbers of its specification (``comnum.run_spec``)."""
+    runpy = pytest.importorskip("runpy")
+    plt = pytest.importorskip("matplotlib.pyplot")
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=".*non-interactive.*")  # plt.show() on Agg
+        runpy.run_path(str(script), run_name="__main__")
+    plt.close("all")

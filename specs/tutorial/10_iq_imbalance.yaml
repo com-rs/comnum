@@ -7,6 +7,9 @@
 # a gain or a phase imbalance of 0.1 (an image 20 dB down) and 2.1e-2 for both, still
 # without a symbol error at this SNR.
 # In the playground, the selector "traced" above a scope tab chooses β.
+#
+# The same link in Python, error for error: docs/python/chains/plot_10_iq_imbalance.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_10_iq_imbalance.html
 name: tutorial_iq_imbalance
 description: 16-QAM with transmitter IQ imbalance of gain and phase
 seed: 7

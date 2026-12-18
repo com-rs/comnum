@@ -10,11 +10,14 @@
 #   - mmse: the trade-off of the two, (H^H H + sigma^2 I)^-1 H^H y;
 #   - zf_sic: zero forcing with successive interference cancellation (V-BLAST order);
 #   - sphere: the maximum likelihood decision (the points are the decisions).
-# On this matrix the symbol error rates are 0.76 (mr), 0.068 (zf), 0.053 (mmse), 0.0028
+# On this matrix the symbol error rates are 0.76 (mr), 0.057 (zf), 0.053 (mmse), 0.0045
 # (zf_sic) and 0 (sphere); another seed of the channel gives another ranking of zf and
 # mmse, never of mr and sphere.
 # In the playground, the selector "traced" above a scope tab chooses the detector;
 # `comnum run` gives the symbol error rate of the trial for each.
+#
+# The same link in Python, error for error: docs/python/chains/plot_03_mimo.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_03_mimo.html
 name: tutorial_mimo
 description: 4 x 4 spatial multiplexing over one Rayleigh matrix, seen with five detectors
 seed: 5

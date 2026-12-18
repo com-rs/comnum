@@ -52,7 +52,7 @@ intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
     "numpy": ("https://numpy.org/doc/stable", None),
 }
-exclude_patterns = ["_build", "examples", "tutorials", "basics"]
+exclude_patterns = ["_build", "examples", "tutorials", "basics", "chains"]
 copybutton_prompt_text = r">>> |\.\.\. "
 copybutton_prompt_is_regexp = True
 # the diagrams take the palette of comnum.plot (neutral boxes, the blue of the signals
@@ -88,11 +88,12 @@ def reset_style(gallery_conf, fname):
 
 
 sphinx_gallery_conf = {
-    # three galleries: the basics (a short course, one idea per chapter), the tutorials
-    # (the library step by step) and the classical results, one
+    # four galleries: the links of the playground in Python (one page per specification
+    # of specs/tutorial, the same numbers), the basics (a short course, one idea per
+    # chapter), the tutorials (the library step by step) and the classical results, one
     # sub-gallery per theme (the reproductions of named figures in their theme)
-    "examples_dirs": ["basics", "tutorials", "examples"],
-    "gallery_dirs": ["auto_basics", "auto_tutorials", "auto_examples"],
+    "examples_dirs": ["chains", "basics", "tutorials", "examples"],
+    "gallery_dirs": ["auto_chains", "auto_basics", "auto_tutorials", "auto_examples"],
     "filename_pattern": r"/plot_",
     "subsection_order": [f"examples/{t}" for t in GALLERY_THEMES],
     "within_subsection_order": "FileNameSortKey",

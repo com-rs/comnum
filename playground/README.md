@@ -13,6 +13,12 @@ draws the blocks of the link on one line, the scopes under the arrow where they 
 signal), the terminal below (its sash too), a status bar; light and dark, the system
 scheme by default and a switch in the title bar.
 
+A specification that has a Python script in the documentation names it in its header,
+`# Python: <url>`; the button **Python** next to **Run** then opens the page of the
+script. Every specification of `specs/tutorial/` has one (the gallery "Along the
+chain", whose scripts draw the same random numbers and find the same errors), and so
+do the examples of `specs/` that a page of the gallery shows.
+
 The engine is the one of the native build (the same runner, blocks and seeds), on the
 one thread of a Web Worker: a point computed in the page is the point of `comnum run`,
 to the last bit. Nothing leaves the browser.

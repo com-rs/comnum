@@ -4,10 +4,15 @@
 # The eye after the matched filter is smeared by the drift; the Gardner detector
 # (Gardner 1986) drives an interpolator back to the centre of the eye. With a loop gain
 # kp of 0, the loop does not move: the samples keep the drift, and the points after the
-# decimation turn from QPSK into clouds between the symbols; with kp = 3e-3, the points
+# decimation pass through clouds between the symbols, then land on QPSK again one
+# symbol off (a slip: from about symbol 4000 every point carries its neighbour's
+# symbol, three decisions in four wrong); with kp = 3e-3, the points
 # are back on QPSK after the time the loop takes to lock. Over the last 6144 symbols, the
 # symbol error rate is 0.75 without the loop and 0 with it.
 # In the playground, the selector "traced" above a scope tab chooses the loop gain.
+#
+# The same link in Python, error for error: docs/python/chains/plot_07_timing_sync.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_07_timing_sync.html
 name: tutorial_timing_sync
 description: QPSK with a sampling clock offset, with and without Gardner clock recovery
 seed: 4

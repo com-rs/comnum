@@ -14,6 +14,9 @@
 #     (lattice every 3 subcarriers and 4 symbols).
 # In the playground the trace follows the condition chosen (one per estimation);
 # `comnum run` gives the symbol error rate of the trial for each.
+#
+# The same link in Python, error for error: docs/python/chains/plot_02_ofdm.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_02_ofdm.html
 name: tutorial_ofdm
 description: OFDM over the ETU channel seen along the chain, with and without an equaliser
 seed: 3

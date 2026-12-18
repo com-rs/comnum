@@ -3,6 +3,9 @@
 # received signal after the matched filter, and the points after the decimation. A
 # `scope` block takes the signal of the traced trial (the playground, Spec::trace) and
 # does nothing in a campaign: `comnum run` gives the symbol error rate of this trial.
+#
+# The same link in Python, error for error: docs/python/chains/plot_01_awgn.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_01_awgn.html
 name: tutorial_awgn
 description: One trial of 16-QAM over AWGN seen at every step of the chain
 seed: 1

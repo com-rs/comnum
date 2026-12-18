@@ -8,6 +8,9 @@
 # wrong) to 1.7e-2, 7.8e-3, 2.7e-3 and 5.8e-4 (6 bits), against 3.2e-4 for the noise of
 # the channel alone.
 # In the playground, the selector "traced" above a scope tab chooses the resolution.
+#
+# The same link in Python, error for error: docs/python/chains/plot_11_adc.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_11_adc.html
 name: tutorial_adc
 description: 16-QAM sampled by an ADC of 2 to 6 bits
 seed: 8

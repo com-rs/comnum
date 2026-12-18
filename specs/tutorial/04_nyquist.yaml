@@ -7,6 +7,9 @@
 # while α = 1 gives the widest horizontal opening. Without noise, the points sampled at the
 # centre are the transmitted ones (no intersymbol interference).
 # In the playground, the selector "traced" above a scope tab chooses the roll-off.
+#
+# The same link in Python, error for error: docs/python/chains/plot_04_nyquist.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_04_nyquist.html
 name: tutorial_nyquist
 description: Spectrum and eye diagram of the raised cosine for roll-offs from 0.05 to 1
 seed: 1

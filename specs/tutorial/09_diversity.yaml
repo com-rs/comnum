@@ -9,6 +9,9 @@
 # the trial measures bit error rates of 2.3e-2, 3.7e-4 and 0 for one, two and four
 # antennas.
 # In the playground, the selector "traced" above a scope tab chooses the antennas.
+#
+# The same link in Python, error for error: docs/python/chains/plot_09_diversity.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_09_diversity.html
 name: tutorial_diversity
 description: QPSK over Rayleigh fading received on one, two and four antennas
 seed: 6

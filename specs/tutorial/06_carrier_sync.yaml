@@ -6,6 +6,9 @@
 # times the offset), which leaves the phase noise, then follows the phase by blind phase
 # search (bps, Pfau, Hoffmann & Noé 2009), which leaves an ambiguity of a multiple of π/2
 # that the known symbols of frame_sync remove.
+#
+# The same link in Python, error for error: docs/python/chains/plot_06_carrier_sync.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_06_carrier_sync.html
 name: tutorial_carrier_sync
 description: 16-QAM with a frequency offset and phase noise, before and after the carrier recovery
 seed: 3

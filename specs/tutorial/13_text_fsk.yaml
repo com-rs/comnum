@@ -17,6 +17,9 @@
 #   decided = fsk.demodulate(y[fsk.timing(y):])
 #   bits = np.stack([decided >> 1, decided & 1], axis=1).ravel()
 #   print(comnum.hdlc_frames(bits))
+#
+# The same link in Python, error for error: docs/python/chains/plot_13_text_fsk.py
+# Python: https://com-rs.github.io/comnum/auto_chains/plot_13_text_fsk.html
 name: tutorial_text_fsk
 description: A text message in an HDLC frame on four FSK tones, to play on a sound card
 seed: 13

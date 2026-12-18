@@ -74,7 +74,9 @@ The specifications of the repository
 ------------------------------------
 
 ``specs/tutorial/`` holds one-trial specifications that look at the signals along the
-chain (:ref:`getting-started-signals`), ``specs/`` the campaigns of the examples and of
+chain (:ref:`getting-started-signals`); each is also a Python script of
+:doc:`../auto_chains/index`, which draws the same random numbers and finds the same
+errors. ``specs/`` holds the campaigns of the examples and of
 the user guide, and ``specs/validation/`` those whose expected results come from the
 literature (every
 one has a :doc:`validation card <../validation>`; CI verifies the short ones):
