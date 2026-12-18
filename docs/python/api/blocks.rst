@@ -141,6 +141,7 @@ Optical channels
    Ssfm
    Edfa
    Soa
+   WidebandSoa
    Manakov
    Pmd
 

@@ -5,7 +5,9 @@ use crate::rng::PyRng;
 use crate::{CArr, FArr, IntoPy, carr, count, cvec, farr, fvec, py_bool};
 use comnum::channel::awgn as awgn_ch;
 use comnum::dsp::filter::LowPass;
-use comnum::hardware::optical::{self as devices, DirectlyModulatedLaser, Iqm, Laser, Mzm, Photodiode, Soa};
+use comnum::hardware::optical::{
+    self as devices, DirectlyModulatedLaser, Iqm, Laser, Mzm, Photodiode, Soa, SoaMaterial, SoaStart, WidebandSoa,
+};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -928,6 +930,267 @@ wrapper_methods! {
     }
 }
 
+/// A wideband semiconductor optical amplifier: the classical segmented model of Morel and
+/// Sharaiha, driven by a bias current.
+///
+/// The amplifier is cut into sections of uniform carrier density :math:`N_k`, each following
+/// the rate equation ([1]_, eqs. (23), (29))
+///
+/// .. math::
+///
+///     \frac{dN_k}{dt} = \frac{I}{q L w d} - (A N_k + B N_k^2 + C N_k^3) -
+///     R_{\mathrm{sig}} - R_{\mathrm{ase}},
+///
+/// with the stimulated recombination of the signals and of the ASE pseudo-modes, the
+/// material gain polynomial of Leuthold in :math:`N` and :math:`\lambda` ([2]_), the
+/// confinement and losses linear in :math:`N` and :math:`\lambda`, and the gain compression
+/// of carrier heating and spectral hole burning. Each envelope crosses a section with the
+/// net gain :math:`e^{g_n L_s/2}`, its slope and curvature in frequency, and the phase of
+/// the linewidth enhancement factor :math:`\alpha_H` and of carrier heating. The defaults
+/// are Table I of [1]_ with the Auger coefficient :math:`9.754\times 10^{-41}`
+/// m\ :sup:`6`/s (Table I prints :math:`10^{-39}`, which leaves no gain at 150 mA).
+/// Simplifications: uniform current injection, retarded time (no group delay), the ASE
+/// transport frozen at the starting steady state. Pulses of about 1 ps need 64 sections.
+///
+/// Args:
+///     current_a (float): bias current (A).
+///     sections (int): number of sections.
+///     ase_modes (int): number of ASE pseudo-modes (0 for no ASE).
+///     ase_min_wavelength_m (float): shortest wavelength of the pseudo-modes (m).
+///     ase_max_wavelength_m (float): longest wavelength of the pseudo-modes (m).
+///     linewidth_enhancement (float): :math:`\alpha_H` (not given in [1]_).
+///     gain_dispersion (bool): whether the envelope sees the gain slope and curvature.
+///     start (str): ``"mean_power"`` (the steady state of the mean power, for data) or
+///         ``"first_sample"`` (that of the first sample, for an isolated pulse).
+///     material (dict, optional): material parameters to change, by name (see
+///         :attr:`material`).
+///
+/// Raises:
+///     ValueError: for an invalid parameter or an unknown material name.
+///
+/// References:
+///     .. [1] P. Morel, A. Sharaiha, "Wideband time-domain transfer matrix model
+///        equivalent circuit for short pulse propagation in semiconductor optical
+///        amplifiers," *IEEE J. Quantum Electron.* 45(2), 103–116, 2009.
+///     .. [2] J. Leuthold, M. Mayer, J. Eckner, G. Guekos, H. Melchior, C. Zellweger,
+///        "Material gain of bulk 1.55 µm InGaAsP/InP semiconductor optical amplifiers
+///        approximated by a polynomial model," *J. Appl. Phys.* 87(1), 618–620, 2000.
+///
+/// Examples:
+///     >>> import comnum, numpy as np
+///     >>> soa = comnum.WidebandSoa()   # Table I of Morel and Sharaiha, 150 mA
+///     >>> s = soa.steady_state([1e-6], [1570e-9])
+///     >>> round(float(comnum.lin2db(s["gains"][0])), 1)
+///     18.0
+///     >>> y = soa.amplify(np.full(32, 1e-3 + 0j), fs=1e12, wavelength_m=1570e-9)
+///     >>> round(float(abs(y[20]) ** 2 / 1e-6 / s["gains"][0]), 6)
+///     1.0
+#[pyclass(name = "WidebandSoa", module = "comnum")]
+#[derive(Clone)]
+pub struct PyWidebandSoa {
+    inner: WidebandSoa,
+}
+
+#[pymethods]
+impl PyWidebandSoa {
+    #[new]
+    #[pyo3(signature = (
+        *,
+        current_a = 0.15,
+        sections = 8,
+        ase_modes = 25,
+        ase_min_wavelength_m = 1400e-9,
+        ase_max_wavelength_m = 1700e-9,
+        linewidth_enhancement = 5.0,
+        gain_dispersion = true,
+        start = "mean_power",
+        material = None,
+    ))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        current_a: f64,
+        sections: usize,
+        ase_modes: usize,
+        ase_min_wavelength_m: f64,
+        ase_max_wavelength_m: f64,
+        linewidth_enhancement: f64,
+        gain_dispersion: bool,
+        start: &str,
+        material: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Self> {
+        let mut m = SoaMaterial::morel_2009();
+        if let Some(d) = material {
+            for (k, v) in d.iter() {
+                m.set(&k.extract::<String>()?, v.extract::<f64>()?).py()?;
+            }
+        }
+        let inner = WidebandSoa {
+            material: m,
+            current_a,
+            sections,
+            ase_modes,
+            ase_min_wavelength_m,
+            ase_max_wavelength_m,
+            linewidth_enhancement,
+            gain_dispersion,
+            start: SoaStart::parse(start).py()?,
+        };
+        inner.check().py()?;
+        Ok(PyWidebandSoa { inner })
+    }
+
+    /// float: Bias current (A).
+    #[getter]
+    fn current_a(&self) -> f64 {
+        self.inner.current_a
+    }
+
+    /// int: Number of sections.
+    #[getter]
+    fn sections(&self) -> usize {
+        self.inner.sections
+    }
+
+    /// dict: The material parameters by name (SI units).
+    #[getter]
+    fn material<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let d = PyDict::new(py);
+        for name in SoaMaterial::NAMES {
+            d.set_item(*name, self.inner.material.get(name))?;
+        }
+        Ok(d)
+    }
+
+    /// Amplify one envelope carried at one wavelength.
+    ///
+    /// Args:
+    ///     x (array_like): the envelope (√W per sample).
+    ///     fs (float): the sampling rate (Hz).
+    ///     wavelength_m (float): the carrier wavelength (m).
+    ///
+    /// Returns:
+    ///     numpy.ndarray: the amplified envelope (complex128).
+    ///
+    /// Raises:
+    ///     ValueError: for a sampling rate that is not positive, a sample that is not
+    ///         finite, or an input power the current cannot sustain.
+    fn amplify<'py>(&self, py: Python<'py>, x: &Bound<'py, PyAny>, fs: f64, wavelength_m: f64) -> PyResult<CArr<'py>> {
+        let v = cvec(x)?;
+        Ok(carr(py, py.detach(|| self.inner.amplify(&v, fs, wavelength_m)).py()?))
+    }
+
+    /// Amplify several envelopes, each at its own wavelength, that share the carriers (two
+    /// polarisations are two signals at one wavelength).
+    ///
+    /// Args:
+    ///     signals (list[array_like]): the envelopes (√W per sample), of one length.
+    ///     wavelengths_m (array_like): the carrier wavelength of every signal (m).
+    ///     fs (float): the sampling rate (Hz).
+    ///
+    /// Returns:
+    ///     list[numpy.ndarray]: the amplified envelopes.
+    ///
+    /// Raises:
+    ///     ValueError: as :meth:`amplify`, or signals of different lengths.
+    fn amplify_signals<'py>(
+        &self,
+        py: Python<'py>,
+        signals: Vec<Bound<'py, PyAny>>,
+        wavelengths_m: &Bound<'py, PyAny>,
+        fs: f64,
+    ) -> PyResult<Vec<CArr<'py>>> {
+        let mut v = signals.iter().map(cvec).collect::<PyResult<Vec<_>>>()?;
+        let l = fvec(wavelengths_m)?;
+        py.detach(|| self.inner.apply_signals(&mut v, &l, fs)).py()?;
+        Ok(v.into_iter().map(|x| carr(py, x)).collect())
+    }
+
+    /// The steady state under continuous signals.
+    ///
+    /// Args:
+    ///     p_in_w (array_like): the input power of every signal (W).
+    ///     wavelengths_m (array_like): the wavelength of every signal (m).
+    ///
+    /// Returns:
+    ///     dict: ``carrier_density_m3`` (per section), ``gains`` (linear, per signal),
+    ///     ``ase_wavelengths_m``, ``ase_forward_w`` and ``ase_backward_w`` (per pseudo-mode),
+    ///     ``ase_mode_width_hz``.
+    ///
+    /// Raises:
+    ///     ValueError: for invalid powers or wavelengths, or no convergence.
+    fn steady_state<'py>(
+        &self,
+        py: Python<'py>,
+        p_in_w: &Bound<'py, PyAny>,
+        wavelengths_m: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let (p, l) = (fvec(p_in_w)?, fvec(wavelengths_m)?);
+        let s = py.detach(|| self.inner.steady_state(&p, &l)).py()?;
+        let d = PyDict::new(py);
+        d.set_item("carrier_density_m3", farr(py, s.carrier_density_m3))?;
+        d.set_item("gains", farr(py, s.gains))?;
+        d.set_item("ase_wavelengths_m", farr(py, s.ase_wavelengths_m))?;
+        d.set_item("ase_forward_w", farr(py, s.ase_forward_w))?;
+        d.set_item("ase_backward_w", farr(py, s.ase_backward_w))?;
+        d.set_item("ase_mode_width_hz", s.ase_mode_width_hz)?;
+        Ok(d)
+    }
+
+    /// The net modal gain :math:`g_n = \Gamma g_m - \alpha` (1/m), uncompressed (Morel and
+    /// Sharaiha 2009, eq. (37)).
+    ///
+    /// Args:
+    ///     carrier_density_m3 (float): :math:`N` (1/m\ :sup:`3`).
+    ///     wavelength_m (float): :math:`\lambda` (m).
+    ///
+    /// Returns:
+    ///     float: :math:`g_n` (1/m).
+    fn net_gain_per_m(&self, carrier_density_m3: f64, wavelength_m: f64) -> f64 {
+        self.inner.material.net_gain_per_m(carrier_density_m3, wavelength_m)
+    }
+
+    /// The material gain :math:`g_m(N, \lambda)` (1/m), Leuthold's polynomial (Morel
+    /// and Sharaiha 2009, eq. (38)).
+    ///
+    /// Args:
+    ///     carrier_density_m3 (float): :math:`N` (1/m\ :sup:`3`).
+    ///     wavelength_m (float): :math:`\lambda` (m).
+    ///
+    /// Returns:
+    ///     float: :math:`g_m` (1/m).
+    fn material_gain_per_m(&self, carrier_density_m3: f64, wavelength_m: f64) -> f64 {
+        self.inner.material.material_gain_per_m(carrier_density_m3, wavelength_m)
+    }
+
+    fn __repr__(&self) -> String {
+        let d = &self.inner;
+        format!(
+            "comnum.WidebandSoa(current_a={}, sections={}, ase_modes={}, linewidth_enhancement={}, gain_dispersion={}, start={:?})",
+            d.current_a,
+            d.sections,
+            d.ase_modes,
+            d.linewidth_enhancement,
+            if d.gain_dispersion { "True" } else { "False" },
+            d.start.name()
+        )
+    }
+
+    fn __getnewargs_ex__<'py>(&self, py: Python<'py>) -> PyResult<((), Bound<'py, PyDict>)> {
+        let d = &self.inner;
+        let kw = PyDict::new(py);
+        kw.set_item("current_a", d.current_a)?;
+        kw.set_item("sections", d.sections)?;
+        kw.set_item("ase_modes", d.ase_modes)?;
+        kw.set_item("ase_min_wavelength_m", d.ase_min_wavelength_m)?;
+        kw.set_item("ase_max_wavelength_m", d.ase_max_wavelength_m)?;
+        kw.set_item("linewidth_enhancement", d.linewidth_enhancement)?;
+        kw.set_item("gain_dispersion", d.gain_dispersion)?;
+        kw.set_item("start", d.start.name())?;
+        kw.set_item("material", self.material(py)?)?;
+        Ok(((), kw))
+    }
+}
+
 fn photodiode_or_ideal(pd: Option<&PyPhotodiode>) -> Photodiode {
     pd.map_or_else(Photodiode::ideal, |p| p.inner.clone())
 }
@@ -1031,6 +1294,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyPhotodiode>()?;
     m.add_class::<PyDml>()?;
     m.add_class::<PySoa>()?;
+    m.add_class::<PyWidebandSoa>()?;
     for f in [
         wrap_pyfunction!(awgn, m)?,
         wrap_pyfunction!(awgn_ebn0, m)?,

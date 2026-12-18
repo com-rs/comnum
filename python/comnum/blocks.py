@@ -682,6 +682,74 @@ class Soa(Native):
         )
 
 
+class WidebandSoa(Native):
+    """Wideband SOA of Morel and Sharaiha: carrier rate equation in sections, Leuthold gain spectrum, ASE saturation, gain compression (no ASE noise).
+
+    .. math::
+
+        \\frac{dN_{k}}{dt} = \\frac{I}{q L w d} - \\left(A N_{k} + B N_{k}^{2} + C N_{k}^{3}\\right) -
+        R_{\\mathrm{sig}} - R_{\\mathrm{ase}},
+        \\qquad
+        y = e^{\\frac{1}{2} g_{n} L_{s}} e^{j\\phi}\\left[x + j a \\dot{x} - \\left(\\tfrac{a^{2}}{2} + b\\right)\\ddot{x}\\right]
+
+    in each of the sections :math:`k` of length :math:`L_{s}`, with the carrier density :math:`N_{k}`, the
+    stimulated recombination of the signal and of the ASE pseudo-modes, the net gain
+    :math:`g_{n}(N, \\lambda) = \\Gamma g_{m} - \\alpha` of the Leuthold polynomial compressed by
+    carrier heating and spectral hole burning, its slope :math:`a` and curvature :math:`b` in
+    frequency and the phase :math:`\\phi` of the linewidth enhancement factor (Morel and
+    Sharaiha 2009, eqs. (23)-(52), Table I with the Auger coefficient
+    :math:`9.754\\times 10^{-41}` m^6/s); on a dual-polarisation link the two polarisations are
+    two signals at one wavelength.
+
+    Needs: samples. Gives: nothing.
+
+    Args:
+        current_ma (float): bias current [mA]; default 150.0
+        wavelength_nm (float): carrier wavelength of the signal [nm]; default 1550.0
+        sections (int): sections of uniform carrier density (about 64 for 1-ps pulses); default 8
+        ase_modes (int): ASE pseudo-modes from 1400 to 1700 nm (0 for no ASE) [modes]; default 25
+        linewidth_enhancement (float): linewidth enhancement factor of the carrier-induced phase; default 5.0
+        gain_dispersion (bool): the slope and curvature of the gain spectrum; default true
+        start (str): starting state: the steady state of the mean power or of the first sample; one of mean_power, first_sample; default mean_power
+    """
+
+    needs = ("samples",)
+    gives = ()
+    role = "optical_channel"
+    param_names = (
+        "current_ma",
+        "wavelength_nm",
+        "sections",
+        "ase_modes",
+        "linewidth_enhancement",
+        "gain_dispersion",
+        "start",
+    )
+
+    def __init__(
+        self,
+        *,
+        current_ma: float | Var = 150.0,
+        wavelength_nm: float | Var = 1550.0,
+        sections: int | Var = 8,
+        ase_modes: int | Var = 25,
+        linewidth_enhancement: float | Var = 5.0,
+        gain_dispersion: bool | Var = True,
+        start: str | Var = "mean_power",
+    ) -> None:
+        _init(
+            self,
+            "wideband_soa",
+            current_ma=current_ma,
+            wavelength_nm=wavelength_nm,
+            sections=sections,
+            ase_modes=ase_modes,
+            linewidth_enhancement=linewidth_enhancement,
+            gain_dispersion=gain_dispersion,
+            start=start,
+        )
+
+
 class Cdc(Native):
     """Chromatic-dispersion compensation in the frequency domain.
 
@@ -2665,6 +2733,7 @@ __all__ = [
     "Viterbi",
     "WdmRx",
     "WdmTx",
+    "WidebandSoa",
 ]
 
 _check_registry(globals())

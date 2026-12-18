@@ -22,6 +22,26 @@ and follow [Semantic Versioning](https://semver.org/).
   one without internal loss, one section within 1.0 dB of forty at 0 dBm with the loss
   (Table I of Ó Dúill & Barry), the GN lines of Hafermann's Fig. 6 within 0.1 dB.
   Existing results are unchanged.
+- `comnum_hardware::optical::WidebandSoa`: the classical segmented SOA of Morel &
+  Sharaiha 2009 (IEEE J. Quantum Electron. 45(2), eqs. (19)–(52), Table I): a
+  carrier-density rate equation in each section ($A N + B N^{2} + C N^{3}$, stimulated
+  recombination of the signals and of the ASE pseudo-modes), the material gain polynomial
+  of Leuthold et al. 2000 in $N$ and $\lambda$, confinement and losses linear in $N$ and
+  $\lambda$, gain compression by carrier heating and spectral hole burning, and the gain
+  slope and curvature acting on each envelope (eq. (36)); several signals at their own
+  wavelengths share the carriers (`apply_signals`, `amplify`, `steady_state`). The defaults
+  are Table I with the Auger coefficient $9.754\times 10^{-41}$ m⁶/s: the printed
+  $10^{-39}$ leaves −36 dB of gain at 150 mA, $10^{-41}$ gives 18.0 dB at 1570 nm (≈ 17.7 dB
+  read off Fig. 11) and a peak at 1542 nm. Departures stated in the documentation: uniform
+  current, retarded time, ASE transport frozen at the starting state (`SoaStart`), phase
+  through $\alpha_{H}$ (the index parameters of eq. (43) are not published). `SoaMaterial`
+  holds the parameters by name. In Python `comnum.WidebandSoa`; in the specifications the
+  `wideband_soa` block (`current_ma`, `wavelength_nm`, `sections`, `ase_modes`,
+  `linewidth_enhancement`, `gain_dispersion`, `start`). Checked by unit tests (Leuthold's
+  polynomial, the dark steady state, the time model against the steady state to $10^{-9}$, a
+  detuned tone within 0.02 dB of the static gain of its wavelength); first comparison with
+  Figs. 11–12 at 128 sections: output pulse peaks 0.046–0.069 W against 0.043–0.071 W read.
+  Existing results are unchanged.
 
 ## [0.4.0] — 2026-12-16
 

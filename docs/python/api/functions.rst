@@ -442,6 +442,7 @@ Optical devices
    laser
    DirectlyModulatedLaser
    Soa
+   WidebandSoa
    phase_noise
    clock_offset
    phase_modulator

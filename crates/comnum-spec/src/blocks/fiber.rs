@@ -11,7 +11,7 @@ use comnum_core::ensure;
 use comnum_core::rng::Rng;
 use comnum_dsp::compensation::cd;
 use comnum_dsp::compensation::dbp::{NonlinearLength, power_filter};
-use comnum_hardware::optical::Soa;
+use comnum_hardware::optical::{Soa, SoaStart, WidebandSoa};
 use comnum_math::nlse::{NonlinearStep, StepDistribution, StepRule};
 use serde_json::Value as Json;
 
@@ -88,6 +88,36 @@ pub(super) fn blocks() -> Vec<Extension> {
                 };
                 soa.check()?;
                 Ok(Box::new(SoaStage(soa)))
+            },
+        ),
+        builtin!(
+            OpticalChannel, "wideband_soa", "Wideband SOA of Morel and Sharaiha: carrier rate equation in sections, Leuthold gain spectrum, ASE saturation, gain compression (no ASE noise).", WidebandSoaBlock, needs [Samples], gives [],
+            model r"$$
+                \frac{dN_{k}}{dt} = \frac{I}{q L w d} - \left(A N_{k} + B N_{k}^{2} + C N_{k}^{3}\right) -
+                R_{\mathrm{sig}} - R_{\mathrm{ase}},
+                \qquad
+                y = e^{\frac{1}{2} g_{n} L_{s}} e^{j\phi}\left[x + j a \dot{x} - \left(\tfrac{a^{2}}{2} + b\right)\ddot{x}\right]
+                $$
+                in each of the sections $k$ of length $L_{s}$, with the carrier density $N_{k}$, the
+                stimulated recombination of the signal and of the ASE pseudo-modes, the net gain
+                $g_{n}(N, \lambda) = \Gamma g_{m} - \alpha$ of the Leuthold polynomial compressed by
+                carrier heating and spectral hole burning, its slope $a$ and curvature $b$ in
+                frequency and the phase $\phi$ of the linewidth enhancement factor (Morel and
+                Sharaiha 2009, eqs. (23)-(52), Table I with the Auger coefficient
+                $9.754\times 10^{-41}$ m^6/s); on a dual-polarisation link the two polarisations are
+                two signals at one wavelength.",
+            |q, _, _| {
+                let soa = WidebandSoa {
+                    current_a: q.current_ma * 1e-3,
+                    sections: q.sections,
+                    ase_modes: q.ase_modes,
+                    linewidth_enhancement: q.linewidth_enhancement,
+                    gain_dispersion: q.gain_dispersion,
+                    start: SoaStart::parse(&q.start)?,
+                    ..WidebandSoa::default()
+                };
+                soa.check()?;
+                Ok(Box::new(WidebandSoaStage(soa, q.wavelength_nm * 1e-9)))
             },
         ),
         builtin!(
@@ -266,6 +296,31 @@ impl Block for SoaStage {
         let fs = s.fs();
         let mut streams = s.take_streams();
         let result = self.0.apply_polarisations(&mut streams, fs);
+        s.set_streams(streams);
+        result
+    }
+}
+
+block_params! {
+    struct WidebandSoaBlock {
+        current_ma: f64 [150.0] "mA" >= 0, "bias current";
+        wavelength_nm: f64 [1550.0] "nm" > 0, "carrier wavelength of the signal";
+        sections: usize [8] >= 1, "sections of uniform carrier density (about 64 for 1-ps pulses)";
+        ase_modes: usize [25] "modes", "ASE pseudo-modes from 1400 to 1700 nm (0 for no ASE)";
+        linewidth_enhancement: f64 [5.0], "linewidth enhancement factor of the carrier-induced phase";
+        gain_dispersion: bool [true], "the slope and curvature of the gain spectrum";
+        start: String ["mean_power"] one_of ["mean_power", "first_sample"], "starting state: the steady state of the mean power or of the first sample";
+    }
+}
+
+struct WidebandSoaStage(WidebandSoa, f64);
+
+impl Block for WidebandSoaStage {
+    fn apply(&self, s: &mut Frame, _rng: &mut Rng) -> Result<()> {
+        let fs = s.fs();
+        let mut streams = s.take_streams();
+        let wavelengths = vec![self.1; streams.len()];
+        let result = self.0.apply_signals(&mut streams, &wavelengths, fs);
         s.set_streams(streams);
         result
     }

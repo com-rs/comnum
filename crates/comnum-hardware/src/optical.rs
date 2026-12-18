@@ -69,8 +69,10 @@ use std::f64::consts::PI;
 pub mod direct_detection;
 pub mod dml;
 pub mod soa;
+pub mod wideband_soa;
 pub use dml::DirectlyModulatedLaser;
 pub use soa::Soa;
+pub use wideband_soa::{SoaMaterial, SoaStart, SoaSteadyState, WidebandSoa};
 
 /// A continuous-wave laser.
 #[derive(Clone, Debug, PartialEq)]

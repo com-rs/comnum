@@ -148,6 +148,8 @@ fn example(b: &str, p: &str) -> Option<Json> {
         ("ce_ofdm_rx", "receiver") => json!("enhanced"),
         ("scope", "view") => json!("spectrum"),
         ("scope", "max_samples" | "nfft") => json!(64),
+        ("wideband_soa", "start") => json!("first_sample"),
+        ("wideband_soa", "ase_modes") => json!(2),
         (_, "h") => json!([[1.0, 0.0]]),
         (_, "t") => json!([1.0, 0.0, 0.0, 1.0]),
         (_, "beta") => json!([0.1, 0.0]),
@@ -155,7 +157,7 @@ fn example(b: &str, p: &str) -> Option<Json> {
         (
             _,
             "centred" | "compensate_loss" | "noise" | "nyquist" | "refined" | "exclude" | "nonlinear" | "dc_null"
-            | "check_sampling" | "llr" | "interleave" | "max_log",
+            | "check_sampling" | "llr" | "interleave" | "max_log" | "gain_dispersion",
         ) => {
             json!(true)
         }
@@ -700,4 +702,24 @@ fn the_soa_block_drives_one_gain_with_the_power_of_both_polarisations() {
         .unwrap();
     assert!((power(&one.samples) / 0.0025 / g - 1.0).abs() < 1e-12);
     assert!(build(&json!({"type": "soa", "carrier_lifetime_s": 0.0}), &BuildContext::default()).is_err());
+}
+
+#[test]
+fn the_wideband_soa_block_amplifies_both_polarisations_with_one_carrier_density() {
+    let block = link(&[
+        json!({"type": "wideband_soa", "current_ma": 150.0, "wavelength_nm": 1550.0, "gain_dispersion": false}),
+    ]);
+    let x: Vec<C64> = (0..100).map(|k| cis(0.3 * k as f64) * 0.01).collect();
+    let y: Vec<C64> = (0..100).map(|k| cis(-0.2 * k as f64) * (0.01 + 0.005 * (0.1 * k as f64).cos())).collect();
+    let mut s = Frame { sps: 2.0, symbol_rate: 32e9, ..Frame::default() };
+    s.set_streams(vec![x.clone(), y.clone()]);
+    block[0].apply(&mut s, &mut Rng::new(1)).unwrap();
+    let mut expected = vec![x, y];
+    let soa = comnum_hardware::optical::WidebandSoa { gain_dispersion: false, ..Default::default() };
+    soa.apply_signals(&mut expected, &[1550e-9, 1550e-9], 64e9).unwrap();
+    // equal to rounding: the block converts mA and nm
+    for (a, b) in s.take_streams().iter().flatten().zip(expected.iter().flatten()) {
+        assert!((a - b).norm() < 1e-12 * b.norm().max(1e-3));
+    }
+    assert!(build(&json!({"type": "wideband_soa", "start": "later"}), &BuildContext::default()).is_err());
 }
