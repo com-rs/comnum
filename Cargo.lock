@@ -181,6 +181,7 @@ name = "comnum-math"
 version = "0.4.0"
 dependencies = [
  "comnum-core",
+ "dspnum-math",
  "ndarray",
  "num-complex",
  "rustfft",
@@ -370,6 +371,16 @@ dependencies = [
  "ndarray",
  "num-complex",
  "thiserror",
+]
+
+[[package]]
+name = "dspnum-math"
+version = "0.1.0"
+dependencies = [
+ "dspnum-core",
+ "ndarray",
+ "num-complex",
+ "rustfft",
 ]
 
 [[package]]
