@@ -66,13 +66,16 @@
 //! ```
 
 pub mod blind;
-pub mod detection;
 pub mod errors;
 pub mod eye;
 pub mod information;
 mod posterior;
 pub mod spectrum;
 pub mod stability;
+
+/// The ROC of a detector and its Gaussian closed form: the module of `dspnum_math`,
+/// re-exported at its former path (ADR 0017).
+pub use dspnum_math::detection;
 
 use comnum_core::{Error, Result, ensure_shape, same_len};
 use comnum_dsp::signal::pnorm;

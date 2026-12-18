@@ -77,23 +77,9 @@ pub fn derotate(x: &[C64], theta: &[f64], sign: f64) -> Result<Vec<C64>> {
     Ok(x.iter().zip(theta).map(|(v, t)| v * cis(sign * t)).collect())
 }
 
-/// Unwrap a phase sequence with the given period (`numpy.unwrap(period=…)`): jumps
-/// larger than half a period are folded by multiples of the period.
-pub fn unwrap(phi: &[f64], period: f64) -> Vec<f64> {
-    let mut out = Vec::with_capacity(phi.len());
-    let mut offset = 0.0;
-    for (i, &p) in phi.iter().enumerate() {
-        if i > 0 {
-            let d = p - phi[i - 1];
-            let dd = (d + period / 2.0).rem_euclid(period) - period / 2.0;
-            // numpy keeps +period/2 for an exact jump of +period/2
-            let dd = if dd == -period / 2.0 && d > 0.0 { period / 2.0 } else { dd };
-            offset += dd - d;
-        }
-        out.push(p + offset);
-    }
-    out
-}
+/// Unwrap a phase sequence with the given period (`numpy.unwrap(period=…)`), the
+/// function of `dspnum_signal::phase` re-exported at its former path.
+pub use dspnum_signal::phase::unwrap;
 
 /// The frequency offset (Hz) by the `M`-th power spectrum (its largest bin); remove it
 /// with `freq_shift(x, -fo, fs)` ([`crate::signal::freq_shift`]).
@@ -347,14 +333,6 @@ mod tests {
         let rms = tone_frequency_rms(64, db2lin(10.0), 4000.0);
         // above the threshold, the bound (q is accurate to about 1e-13 absolute)
         assert!((rms / (4000.0 * tone_frequency_crb(64, db2lin(10.0)).sqrt()) - 1.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn unwrap_matches_numpy() {
-        let p = vec![0.0, 3.0, -3.0, -0.5];
-        let u = unwrap(&p, 2.0 * PI);
-        assert!((u[2] - (-3.0 + 2.0 * PI)).abs() < 1e-12);
-        assert!((u[3] - (-0.5 + 2.0 * PI)).abs() < 1e-12);
     }
 
     #[test]

@@ -4,6 +4,11 @@
 //! `optic.dsp`). Nothing here assumes a specific waveform or standard: blocks that
 //! need constellation points take them as a slice.
 //!
+//! [`filter`], [`resample`], [`spectrum`], [`window`], the normalisations and shifts of
+//! [`signal`] and the phase unwrapping of [`sync::carrier`] are those of
+//! `dspnum-signal`, the foundation shared with sennum, re-exported here at their former
+//! paths (ADR 0017).
+//!
 //! | Module | Content |
 //! |---|---|
 //! | [`audio`] | a sound card as a channel: a complex baseband signal on an audio carrier and back, the WAV container |
@@ -40,13 +45,11 @@ pub mod compensation;
 pub mod cyclo;
 pub mod equalizer;
 pub mod estimation;
-pub mod filter;
 pub mod fm;
 pub mod frontend;
 pub mod interpolation;
 pub mod nonlinear;
-pub mod resample;
 pub mod signal;
-pub mod spectrum;
 pub mod sync;
-pub mod window;
+
+pub use dspnum_signal::{filter, resample, spectrum, window};

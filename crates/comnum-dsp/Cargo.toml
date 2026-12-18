@@ -23,4 +23,5 @@ workspace = true
 [dependencies]
 comnum-core.workspace = true
 comnum-math.workspace = true
+dspnum-signal.workspace = true
 ndarray.workspace = true

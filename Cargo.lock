@@ -147,6 +147,7 @@ version = "0.4.0"
 dependencies = [
  "comnum-core",
  "comnum-math",
+ "dspnum-signal",
  "ndarray",
 ]
 
@@ -195,6 +196,7 @@ dependencies = [
  "comnum-dsp",
  "comnum-mapping",
  "comnum-math",
+ "dspnum-math",
 ]
 
 [[package]]
@@ -381,6 +383,14 @@ dependencies = [
  "ndarray",
  "num-complex",
  "rustfft",
+]
+
+[[package]]
+name = "dspnum-signal"
+version = "0.1.0"
+dependencies = [
+ "dspnum-core",
+ "dspnum-math",
 ]
 
 [[package]]

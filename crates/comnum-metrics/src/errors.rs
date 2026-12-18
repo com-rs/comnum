@@ -176,28 +176,9 @@ pub fn effective_snr_db(z: &[C64], x: &[C64]) -> Result<f64> {
     Ok(comnum_math::lin2db(rho2 / (1.0 - rho2).max(f64::MIN_POSITIVE)))
 }
 
-/// The least-squares complex gain $g = \sum_{k} x_{k} z_{k}^{*} / \sum_{k} |z_{k}|^{2}$
-/// that maps `z` onto `x` (it removes a constant gain and phase; 1 when `z` has no
-/// energy).
-///
-/// # Errors
-/// [`comnum_core::Error::Shape`] if the sequences have different lengths.
-///
-/// # Examples
-/// ```
-/// use comnum_math::C64;
-/// let x = [C64::new(1.0, 1.0), C64::new(-1.0, 0.5)];
-/// let z: Vec<C64> = x.iter().map(|v| v * C64::new(0.0, 2.0)).collect();
-/// let g = comnum_metrics::ls_gain(&z, &x)?;
-/// assert!((g - C64::new(0.0, -0.5)).norm() < 1e-15);
-/// # Ok::<(), comnum_core::Error>(())
-/// ```
-pub fn ls_gain(z: &[C64], x: &[C64]) -> Result<C64> {
-    same_len(z.len(), x.len(), "ls_gain")?;
-    let num: C64 = x.iter().zip(z).map(|(a, b)| a * b.conj()).sum();
-    let den: f64 = z.iter().map(C64::norm_sqr).sum();
-    Ok(if den > 0.0 { num / den } else { C64::new(1.0, 0.0) })
-}
+/// The least-squares complex gain that maps `z` onto `x`: the function of
+/// `dspnum_math::stats`, re-exported at its former path (ADR 0017).
+pub use dspnum_math::stats::ls_gain;
 
 /// The standard deviation (rad) of the phase error of the received symbols `z` against
 /// the transmitted ones `x`, once the constant gain and phase of the least-squares fit
