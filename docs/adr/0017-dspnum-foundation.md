@@ -41,7 +41,8 @@ own repository (its ADR 0002).
   type. The tests of the moved files run in dspnum; the validation and maturity tables
   of comnum cite them as `dspnum-math/src/<file>.rs::<test>`, found by `cargo
   metadata` in the crate Cargo resolved (`tools/_common.py`).
-- dspnum is released before comnum. Until dspnum 0.1.0 is published, the workspace
-  dependencies point at a checkout of `dspnum-rs` next to this one (`../dspnum-rs`);
-  the path is removed before comnum 0.5.0 is published.
+- dspnum is released before comnum: comnum 0.5.0 depends on dspnum 0.1.0 from
+  crates.io (published on 18 December 2026). A change of dspnum is made and released
+  there first; to try one before its release, point the workspace dependency at a
+  local checkout on a branch, never on `main`.
 - ADR 0006 still holds: nothing of comnum or dspnum depends on sennum.

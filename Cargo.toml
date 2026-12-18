@@ -72,11 +72,10 @@ comnum-sim = { path = "crates/comnum-sim", version = "0.4.0" }
 comnum-spec = { path = "crates/comnum-spec", version = "0.4.0" }
 comnum-systems = { path = "crates/comnum-systems", version = "0.4.0" }
 comnum = { path = "crates/comnum", version = "0.4.0", default-features = false }
-# the foundation, a repository of its own (com-rs/dspnum, checked out in ../dspnum-rs); the path holds on the branch
-# until dspnum 0.1.0 is published
-dspnum-core = { path = "../dspnum-rs/crates/dspnum-core", version = "0.1.0" }
-dspnum-math = { path = "../dspnum-rs/crates/dspnum-math", version = "0.1.0" }
-dspnum-signal = { path = "../dspnum-rs/crates/dspnum-signal", version = "0.1.0" }
+# the foundation, a repository of its own (com-rs/dspnum), published on crates.io
+dspnum-core = "0.1.0"
+dspnum-math = "0.1.0"
+dspnum-signal = "0.1.0"
 # third-party
 num-complex = "0.4"
 ndarray = "0.16"
