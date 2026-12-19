@@ -83,6 +83,18 @@ docs = [
 # (`uv sync --group docs`)
 [tool.uv]
 default-groups = ["test", "lint"]
+# uv rebuilds the package when one of these files changes; by default it watches
+# pyproject.toml only, and would reuse a wheel of its cache built from older Rust sources
+# or older dependencies (Cargo.lock): CI restores that cache, keyed on uv.lock alone
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "Cargo.lock" },
+    { file = "crates/**/*.rs" },
+    { file = "crates/**/Cargo.toml" },
+    { file = "bindings/comnum-py/**/*.rs" },
+    { file = "bindings/comnum-py/Cargo.toml" },
+]
 
 [tool.maturin]
 manifest-path = "bindings/comnum-py/Cargo.toml"
