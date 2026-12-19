@@ -644,6 +644,14 @@ fn the_nominal_power_holds_only_for_the_samples_it_was_set_for() {
     s.samples[0] *= 2.0;
     assert_eq!(s.nominal_power(), None);
     assert_eq!(s.signal_power(), s.mean_power());
+    // a change that keeps the energy bit for bit (a rotation may, depending on the libm
+    // of the system) is a change too
+    let mut s = run(&[json!({"type": "source", "constellation": "16-QAM", "n_symbols": 64})], 1);
+    let energy = s.mean_power();
+    s.samples[0] = -s.samples[0];
+    s.samples.swap(1, 2);
+    assert_eq!(s.mean_power().to_bits(), energy.to_bits(), "the energy is kept bit for bit");
+    assert_eq!(s.nominal_power(), None);
     // the probabilities of a shaped source enter the energy
     let shaped = run(&[json!({"type": "source", "constellation": "64-QAM", "n_symbols": 8, "mb_lambda": 0.5})], 1);
     let c = shaped.constellation.as_ref().unwrap();

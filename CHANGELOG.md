@@ -15,9 +15,7 @@ and follow [Semantic Versioning](https://semver.org/).
   kept (comnum re-exports every moved module and function), no result changes.
 - dspnum 0.1.1 at least: an FFT gives the same bits whatever lengths the thread planned
   before (on x86 the AVX planner of `rustfft` built a length on the transforms it already
-  held). The scripts of `docs/python/chains/` now give the numbers of their specifications
-  on Linux too, where the carrier synchronisation tutorial differed in the last bits
-  (EVM 6.89e-3 against 6.86e-3). Results on aarch64 do not change.
+  held). Results on aarch64 do not change.
 
 ### Added
 
@@ -74,6 +72,16 @@ and follow [Semantic Versioning](https://semver.org/).
   took it, so that a script draws the noise of the `awgn` block (which refers to the
   expected power of the signal) sample for sample. Without it, the measured power, as
   before.
+
+### Fixed
+
+- The noise blocks keep the nominal power of the samples only while the samples are
+  unchanged to the bit: their fingerprint is now a hash of the bits of every sample, no
+  longer their energy compared bit for bit. A rotation (`cfo`, `phase_noise`) keeps the
+  energy to within an ulp, so that whether the block measured the power or kept the
+  nominal one depended on the `cos` and `sin` of the system: the carrier synchronisation
+  tutorial drew a 0.33 % weaker noise on Linux and Windows than on macOS (EVM 6.86e-3
+  against 6.89e-3), and its Python script no longer matched its specification there.
 
 ## [0.4.0] — 2026-12-16
 

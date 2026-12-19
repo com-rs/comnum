@@ -60,7 +60,7 @@ pub struct Frame {
 /// The expected power per sample of the samples of a [`Frame`], over every stream, as
 /// the block that produced them knows it (the energy of the constellation under the
 /// probabilities of the source, the gain of a transmitter), with the fingerprint of the
-/// samples it describes: their number and their exact energy when it was set.
+/// samples it describes: their number and a hash of their exact bits when it was set.
 ///
 /// The noise blocks set the SNR on this power rather than on the power measured on the
 /// samples of the trial, which fluctuates with the symbols drawn (by 2.3 % for 600
@@ -68,14 +68,19 @@ pub struct Frame {
 /// error rate of short frames is biased (by 7 % for frames of 16 symbols of 16-QAM at
 /// 10 dB). A block that changes the samples without setting the power again changes
 /// the fingerprint, and the noise blocks fall back to the measured power.
+///
+/// The fingerprint is the bits of the samples, not their energy: a rotation (a frequency
+/// offset, phase noise) keeps the energy to within an ulp, so that an energy compared bit
+/// for bit was kept or not depending on the rounding of the `cos` and `sin` of the
+/// system, and the same link drew a different noise on Linux and on macOS.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NominalPower {
     /// The expected power per sample.
     pub power: f64,
     /// The number of samples over every stream when it was set.
     len: usize,
-    /// Their energy when it was set (compared bit for bit).
-    energy: f64,
+    /// A hash of the bits of every sample when it was set.
+    fingerprint: u64,
 }
 
 /// What the streams of a [`Frame`] are.
@@ -288,16 +293,33 @@ impl Frame {
     /// Declare the expected power per sample of the current samples (all streams): the
     /// noise blocks use it while the samples stay as they are.
     pub fn set_nominal_power(&mut self, power: f64) {
-        let (energy, len) = self.energy_and_len();
-        self.nominal = Some(NominalPower { power, len, energy });
+        let (fingerprint, len) = self.fingerprint_and_len();
+        self.nominal = Some(NominalPower { power, len, fingerprint });
     }
 
     /// The nominal power of the current samples, if it was set for them and they have
     /// not changed since.
     pub fn nominal_power(&self) -> Option<f64> {
         let n = self.nominal?;
-        let (energy, len) = self.energy_and_len();
-        (len == n.len && energy.to_bits() == n.energy.to_bits()).then_some(n.power)
+        let (fingerprint, len) = self.fingerprint_and_len();
+        (len == n.len && fingerprint == n.fingerprint).then_some(n.power)
+    }
+
+    /// A hash of the bits of the samples of every stream, and their number: it changes
+    /// with any bit of any sample (a multiply-rotate hash, as `FxHash`; it is never stored).
+    fn fingerprint_and_len(&self) -> (u64, usize) {
+        const K: u64 = 0x517c_c1b7_2722_0a95;
+        let mut h = 0u64;
+        let mut len = 0usize;
+        for x in self.streams() {
+            for v in x {
+                h = (h.rotate_left(5) ^ v.re.to_bits()).wrapping_mul(K);
+                h = (h.rotate_left(5) ^ v.im.to_bits()).wrapping_mul(K);
+            }
+            h = (h.rotate_left(5) ^ x.len() as u64).wrapping_mul(K);
+            len += x.len();
+        }
+        (h, len)
     }
 
     /// The energy and the number of the samples over every stream.
