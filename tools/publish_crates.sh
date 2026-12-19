@@ -10,10 +10,11 @@
 #   PAUSE=60 tools/publish_crates.sh   # the pause between two crates (s), 30 by default
 set -euo pipefail
 
+# comnum-hardware before comnum-channel, which depends on it (ADR 0018)
 CRATES=(
   comnum-core comnum-math
   comnum-dsp
-  comnum-fec comnum-mapping comnum-mimo comnum-waveform comnum-channel comnum-hardware comnum-metrics
+  comnum-fec comnum-mapping comnum-mimo comnum-waveform comnum-hardware comnum-channel comnum-metrics
   comnum-sim
   comnum-systems comnum-spec
   comnum
