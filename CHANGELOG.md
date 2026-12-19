@@ -6,6 +6,8 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-19
+
 ### Changed
 
 - **The EDFA is a component** ([ADR 0018](docs/adr/0018-optical-amplifiers-are-components.md)).
