@@ -25,7 +25,7 @@ comnum-core.workspace = true
 comnum-math.workspace = true
 comnum-dsp.workspace = true
 # the amplifiers of an amplified link (docs/adr/0018-optical-amplifiers-are-components.md)
-comnum-hardware = { workspace = true, optional = true, default-features = false }
+comnum-hardware = { workspace = true, optional = true }
 num-complex.workspace = true
 ndarray.workspace = true
 

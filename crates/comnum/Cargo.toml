@@ -31,7 +31,7 @@ comnum-mapping.workspace = true
 comnum-waveform.workspace = true
 comnum-mimo.workspace = true
 comnum-channel.workspace = true
-comnum-hardware.workspace = true
+comnum-hardware = { workspace = true, features = ["optical"] }
 comnum-metrics.workspace = true
 comnum-sim.workspace = true
 comnum-spec = { workspace = true, optional = true }

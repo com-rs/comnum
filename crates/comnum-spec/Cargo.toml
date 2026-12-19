@@ -35,7 +35,7 @@ comnum-fec.workspace = true
 comnum-mimo.workspace = true
 ndarray.workspace = true
 comnum-channel.workspace = true
-comnum-hardware.workspace = true
+comnum-hardware = { workspace = true, features = ["optical"] }
 comnum-metrics.workspace = true
 comnum-sim.workspace = true
 comnum-systems.workspace = true

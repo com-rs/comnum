@@ -24,7 +24,7 @@ workspace = true
 comnum-core.workspace = true
 comnum-dsp.workspace = true
 comnum-fec.workspace = true
-comnum-hardware.workspace = true
+comnum-hardware = { workspace = true, features = ["optical"] }
 comnum-mapping.workspace = true
 comnum-math.workspace = true
 comnum-waveform.workspace = true
