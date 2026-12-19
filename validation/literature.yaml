@@ -817,7 +817,7 @@
 - id: foggi2006
   area: Optical
   ref: "T. Foggi, E. Forestieri, G. Colavolpe, G. Prati, Maximum-likelihood sequence detection with closed-form metrics in OOK optical systems impaired by GVD and PMD, J. Lightw. Technol. 24(8), 3073-3087, 2006"
-  module: comnum_dsp::equalizer::mlse, comnum_dsp::filter::Iir, comnum_channel::optical::edfa
+  module: comnum_dsp::equalizer::mlse, comnum_dsp::filter::Iir, comnum_hardware::optical::edfa
   tested: "Fig. 6 at DGD = 0 (card foggi2006_fig6): the optically amplified NRZ OOK receiver of Sec. VI (ASE on two polarisations, a 4th-order Butterworth band-pass of 1.9/T, the square law, a 5th-order Bessel of 0.75/T, 20 dB of extinction ratio) gives 1.33e-2, 1.28e-3 and 8.4e-5 against 1e-2, 1e-3 and 1e-4 at Eb/N0 = 10.4, 12.6 and 14.4 dB; the MLSD with the chi-square metric of eq. (12) (Mlse::chi_square_metric, N_0 and nu from the moments of eqs. (24)-(25)) coincides with the threshold receiver at 12.6 and 14.4 dB, the Euclidean metric costs a factor 2 to 8 (the Gaussian statistics of Fig. 2)"
   tests:
     - validation/tests/fiber/foggi2006.rs::foggi_2006_fig_6_the_amplified_ook_receiver_without_dispersion

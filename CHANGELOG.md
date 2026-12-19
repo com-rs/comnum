@@ -6,8 +6,29 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The EDFA is a component** ([ADR 0018](docs/adr/0018-optical-amplifiers-are-components.md)).
+  It moves with `ase_density` from `comnum_channel::optical::edfa` to
+  `comnum_hardware::optical::edfa`, next to the SOAs; `comnum-channel` depends on
+  `comnum-hardware` for the amplifiers of an amplified link. Migration: import
+  `comnum_hardware::optical::edfa::{Edfa, ase_density}` (or `comnum::hardware::…`); a
+  struct literal of `Edfa` needs the new field `band` or `..Edfa::default()`;
+  `Edfa::apply_noiseless` returns a `Result`. The Python class `comnum.Edfa` and the
+  block `edfa` keep their names.
+
 ### Added
 
+- **The band of the EDFA.** `ErbiumBand` (C, 1530–1565 nm; L, 1565–1625 nm; ITU-T
+  G.Sup39), the field `Edfa::band` (C by default), `Edfa::check` and
+  `Edfa::check_band`, `FiberParams::check_edfa_band` and `Amplification::check`; the
+  parameter `band` of `comnum.Edfa` and of the block `edfa`. A carrier outside the band
+  of the amplifier is refused with `Error::Config` (`ValueError` in Python): by
+  `Edfa::apply`, by an amplified link before its first span (the line EDFAs take the
+  band of the carrier), by the GN model where an EDFA restores the spans, and by the
+  block `edfa` when the specification is built. Before, an EDFA amplified a carrier at
+  1310 nm or 850 nm as at 1550 nm. Links in the C and L bands give the same samples as
+  before, to the bit.
 - dspnum 0.1.2: `comnum_math::sparse`, the LASSO (ISTA, FISTA with adaptive restart,
   coordinate descent, ADMM, the LARS path) and orthogonal matching pursuit, tested against
   scikit-learn, and `comnum_math::ils`, integer least squares on a finite real alphabet

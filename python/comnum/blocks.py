@@ -589,7 +589,7 @@ class Ssfm(Native):
 
 
 class Edfa(Native):
-    """Erbium-doped fibre amplifier with ASE.
+    """Erbium-doped fibre amplifier with ASE, flat over its C or L band; a carrier outside the band is refused.
 
     .. math::
 
@@ -598,7 +598,9 @@ class Edfa(Native):
         n_{\\mathrm{sp}} = \\frac{G\\, \\mathrm{NF} - 1}{2\\, (G - 1)},
 
     the amplified spontaneous emission of one polarisation over the simulation bandwidth
-    :math:`f_{s}` (Essiambre et al. 2010, eq. (54)), drawn independently on every polarisation.
+    :math:`f_{s}` (Essiambre et al. 2010, eq. (54)), drawn independently on every polarisation;
+    the carrier :math:`f_{c}` must lie in the band of the amplifier, C (1530–1565 nm) or L
+    (1565–1625 nm) of ITU-T G.Sup39.
 
     Needs: samples. Gives: nothing.
 
@@ -606,12 +608,13 @@ class Edfa(Native):
         gain_db (float): gain [dB]; required
         nf_db (float): noise figure [dB]; default 4.5
         fc_hz (float): carrier frequency [Hz]; default 193.1e12
+        band (str): the band of the amplifier: C (1530–1565 nm) or L (1565–1625 nm); one of C, L; default C
     """
 
     needs = ("samples",)
     gives = ()
     role = "optical_channel"
-    param_names = ("gain_db", "nf_db", "fc_hz")
+    param_names = ("gain_db", "nf_db", "fc_hz", "band")
 
     def __init__(
         self,
@@ -619,8 +622,9 @@ class Edfa(Native):
         gain_db: float | Var,
         nf_db: float | Var = 4.5,
         fc_hz: float | Var = 193100000000000.0,
+        band: str | Var = "C",
     ) -> None:
-        _init(self, "edfa", gain_db=gain_db, nf_db=nf_db, fc_hz=fc_hz)
+        _init(self, "edfa", gain_db=gain_db, nf_db=nf_db, fc_hz=fc_hz, band=band)
 
 
 class Soa(Native):

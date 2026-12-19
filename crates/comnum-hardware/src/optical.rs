@@ -40,6 +40,18 @@
 //! - [`DirectlyModulatedLaser`]: the field of a power waveform with the transient and
 //!   adiabatic chirp of a directly modulated laser.
 //!
+//! # Amplifiers
+//!
+//! The optical amplifiers that are devices (ADR 0018; Raman amplification, the pumped
+//! fibre, is in `comnum_channel::optical::raman`):
+//!
+//! - [`edfa`]: the erbium-doped fibre amplifier, a flat gain over its C or L band
+//!   ([`ErbiumBand`]) and its ASE; a carrier outside the band is refused;
+//! - [`soa`]: the lumped gain dynamics of a semiconductor optical amplifier, its chirp
+//!   and the noise of its nonlinear distortion;
+//! - [`wideband_soa`]: the segmented model of a wideband SOA, its gain computed from the
+//!   wavelength of every signal.
+//!
 //! # Examples
 //! ```
 //! use comnum_hardware::optical::{coherent_receiver, Photodiode, Mzm};
@@ -68,9 +80,11 @@ use std::f64::consts::PI;
 
 pub mod direct_detection;
 pub mod dml;
+pub mod edfa;
 pub mod soa;
 pub mod wideband_soa;
 pub use dml::DirectlyModulatedLaser;
+pub use edfa::{Edfa, ErbiumBand};
 pub use soa::Soa;
 pub use wideband_soa::{SoaMaterial, SoaStart, SoaSteadyState, WidebandSoa};
 

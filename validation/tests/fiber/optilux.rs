@@ -91,10 +91,10 @@ fn the_split_step_of_optilux_on_the_same_field() {
 
 // ------------------------------------------------------------------ the amplified link
 
-use comnum::channel::optical::edfa::Edfa;
 use comnum::core::rng::Rng;
 use comnum::dsp::filter::rrc_spectrum;
 use comnum::dsp::resample::{downsample, upsample};
+use comnum::hardware::optical::edfa::Edfa;
 use comnum::mapping::constellation::{Constellation, indices_to_bits};
 use comnum::mapping::source::symbols;
 use comnum::math::fft::{fft, ifft};
@@ -125,6 +125,7 @@ fn ase_link(doc: &Value) -> (Vec<(usize, f64, f64)>, Vec<usize>) {
         gain_db: link["amplifier_gain_db"].as_f64().unwrap(),
         nf_db: link["noise_figure_db"].as_f64().unwrap(),
         fc_hz: 299_792_458.0 / (link["wavelength_nm"].as_f64().unwrap() * 1e-9),
+        ..Edfa::default()
     };
     let fs = SYMBOL_RATE * SPS as f64;
     let n = SYMBOLS * SPS;

@@ -1,6 +1,6 @@
 [package]
 name = "comnum-hardware"
-description = "Hardware impairments of comnum: power amplifiers, phase noise, lasers, optical modulators, photodiodes, PIN-FET receiver, coherent receiver"
+description = "Hardware impairments of comnum: power amplifiers, phase noise, lasers, optical modulators, optical amplifiers (EDFA, SOA), photodiodes, PIN-FET receiver, coherent receiver"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -27,5 +27,5 @@ comnum-dsp.workspace = true
 
 [features]
 default = ["optical"]
-# lasers, modulators, photodiodes, optical hybrid, coherent receiver
+# lasers, modulators, optical amplifiers, photodiodes, optical hybrid, coherent receiver
 optical = []

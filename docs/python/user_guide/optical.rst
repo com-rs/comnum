@@ -68,6 +68,15 @@ and its defaults differ from OptiCommPy's ``manakovSSF`` on both
   step. ``Ssfm(fiber, steps_per_span=K)`` uses the logarithmic steps too (double
   precision).
 
+**The amplifiers of the link.** With ``amplification="edfa"`` (the default) an EDFA
+after every span restores its loss and adds its ASE. Erbium amplifies around 1.55 µm
+only: the EDFA takes the C band (1530–1565 nm) or the L band (1565–1625 nm) of ITU-T
+G.Sup39, that of the carrier of the link, and a link whose carrier is in neither (an
+O-band link at 1310 nm) raises ``ValueError`` before its first span; amplify it with
+``"ideal"`` or ``"none"``. :class:`comnum.Edfa` and the ``edfa`` block take the band of
+the amplifier (``band="C"`` or ``"L"``) and refuse a carrier outside it. Inside the band
+the gain is flat.
+
 **Steps of the back-propagation.** ``Ssfm.backpropagate(..., step_distribution=
 "logarithmic")`` and the ``dbp`` block (``step_distribution: logarithmic``) distribute
 the steps of a span logarithmically and apply them from its end. On one span of 80 km

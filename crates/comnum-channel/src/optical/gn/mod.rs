@@ -52,7 +52,7 @@
 //! \qquad G_{\mathrm{ASE}} = 2 N_{s} n_{sp} (G - 1) h f_{c},
 //! $$
 //!
-//! the ASE of the EDFAs of [`super::edfa::Edfa`] in both polarisations. Since
+//! the ASE of the EDFAs of [`Edfa`](comnum_hardware::optical::edfa::Edfa) in both polarisations. Since
 //! $G_{\mathrm{NLI}} \propto P^{3}$, the SNR is largest at the launch power
 //! $P_{\mathrm{opt}} = \left(G_{\mathrm{ASE}} / (2 \eta)\right)^{1/3}$ with $\eta = G_{\mathrm{NLI}}/P^{3}$,
 //! where the NLI is half the ASE.
@@ -119,10 +119,10 @@
 //!    noise model in the presence of inter-channel stimulated Raman scattering," *J.
 //!    Lightw. Technol.*, 37(9), 1924–1936, 2019 (arXiv 1808.07940).
 
-use super::edfa::ase_density;
 use super::fiber::FiberParams;
 use super::raman::{LumpedRaman, MPI_COPOLARISED_FRACTION, Raman, RamanProfile};
 use comnum_core::{Result, ensure, ensure_shape};
+use comnum_hardware::optical::edfa::ase_density;
 use comnum_math::{C64, db2lin};
 use std::f64::consts::PI;
 
@@ -363,13 +363,19 @@ impl GnModel {
             (db2lin(p.net_gain_db(ch)), p.ase_psd[ch], nf)
         } else {
             if profiles.span.is_none() {
+                fib.check_edfa_band()?;
                 return Ok(self.ase_psd());
             }
             (1.0, 0.0, fib.nf_db)
         };
         // the EDFA restores the channel where the Raman gains do not, both polarisations
         let g = 1.0 / (g_span * g_module);
-        let edfa = if g > 1.0 { 2.0 * ase_density(g, db2lin(nf_db), f) } else { 0.0 };
+        let edfa = if g > 1.0 {
+            fib.check_edfa_band()?;
+            2.0 * ase_density(g, db2lin(nf_db), f)
+        } else {
+            0.0
+        };
         Ok(fib.n_spans as f64 * ((n_span * g_module + n_module) * g + edfa))
     }
 
@@ -645,6 +651,7 @@ impl GnModel {
             );
             self.ase_psd_channel(&reference, ch)?
         } else {
+            self.fiber.check_edfa_band()?;
             self.ase_psd()
         };
         Ok((ase / (2.0 * self.eta(spectrum, ch)?)).cbrt())

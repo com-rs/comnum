@@ -126,6 +126,7 @@ version = "0.5.0"
 dependencies = [
  "comnum-core",
  "comnum-dsp",
+ "comnum-hardware",
  "comnum-math",
  "ndarray",
  "num-complex",

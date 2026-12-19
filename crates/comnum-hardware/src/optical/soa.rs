@@ -60,6 +60,12 @@
 //! Not modelled: the amplified spontaneous emission, the spectrum of the gain, the
 //! intraband effects (carrier heating, spectral hole burning) and the reflections.
 //!
+//! Band. The model has no wavelength: its gain, saturation power and Henry factor are
+//! those of the device at the carrier of the signal, read on its data sheet, and a SOA
+//! covers the band its material is grown for (the O band as well as the C band). The
+//! gain against the wavelength is that of [`super::WidebandSoa`]; an amplifier whose model
+//! is valid in one band only, as the EDFA, refuses a carrier outside it (ADR 0018).
+//!
 //! # Numerics
 //!
 //! [`Soa::integrated_gain`] integrates the gain equation by the classical fourth-order

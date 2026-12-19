@@ -28,13 +28,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, reason = "test code: a failure is a test failure")]
 
 use comnum::C64;
-use comnum::channel::optical::edfa::ase_density;
 use comnum::channel::optical::fiber::{FiberParams, Ssfm};
 use comnum::core::rng::Rng;
 use comnum::dsp::equalizer::ls_equalizer;
 use comnum::dsp::filter::{Iir, PulseShape, fir_filter, pulse_shape};
 use comnum::dsp::resample::{downsample, upsample};
 use comnum::dsp::signal::pnorm;
+use comnum::hardware::optical::edfa::ase_density;
 use comnum::mapping::constellation::Constellation;
 use comnum::math::{db2lin, dbm2w};
 use comnum::metrics::phase_error_std;

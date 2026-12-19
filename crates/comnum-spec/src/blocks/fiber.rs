@@ -1,7 +1,6 @@
 //! Single-polarisation fibre propagation and its compensation: linear fibre, split-step Fourier, EDFA, dispersion compensation, digital back-propagation.
 
 use super::{Block, BuildContext, Extension, FIBER_DOC, FiberSpec, Frame, Mapping, NameOr};
-use comnum_channel::optical::edfa::Edfa;
 use comnum_channel::optical::fiber::FiberParams;
 use comnum_channel::optical::fiber::linear_fiber_channel;
 use comnum_channel::optical::fiber::{Amplification, Precision, Ssfm};
@@ -11,6 +10,7 @@ use comnum_core::ensure;
 use comnum_core::rng::Rng;
 use comnum_dsp::compensation::cd;
 use comnum_dsp::compensation::dbp::{NonlinearLength, power_filter};
+use comnum_hardware::optical::edfa::Edfa;
 use comnum_hardware::optical::{Soa, SoaStart, WidebandSoa};
 use comnum_math::nlse::{NonlinearStep, StepDistribution, StepRule};
 use serde_json::Value as Json;
@@ -53,15 +53,21 @@ pub(super) fn blocks() -> Vec<Extension> {
             |q, _, ctx| Ok(Box::new(SplitStep::new(&q, ctx)?)),
         ),
         builtin!(
-            OpticalChannel, per_polarization "edfa", "Erbium-doped fibre amplifier with ASE.", EdfaBlock, needs [Samples], gives [],
+            OpticalChannel, per_polarization "edfa", "Erbium-doped fibre amplifier with ASE, flat over its C or L band; a carrier outside the band is refused.", EdfaBlock, needs [Samples], gives [],
             model r"$$
                 y[n] = \sqrt{G}\, x[n] + w[n], \qquad w[n] \sim \mathcal{CN}(0, N_{\mathrm{ASE}}\, f_{s}), \qquad
                 N_{\mathrm{ASE}} = (G - 1)\, n_{\mathrm{sp}}\, h f_{c}, \qquad
                 n_{\mathrm{sp}} = \frac{G\, \mathrm{NF} - 1}{2\, (G - 1)},
                 $$
                 the amplified spontaneous emission of one polarisation over the simulation bandwidth
-                $f_{s}$ (Essiambre et al. 2010, eq. (54)), drawn independently on every polarisation.",
-            |q, _, _| Ok(Box::new(EdfaStage(Edfa { gain_db: q.gain_db, nf_db: q.nf_db, fc_hz: q.fc_hz }))),
+                $f_{s}$ (Essiambre et al. 2010, eq. (54)), drawn independently on every polarisation;
+                the carrier $f_{c}$ must lie in the band of the amplifier, C (1530–1565 nm) or L
+                (1565–1625 nm) of ITU-T G.Sup39.",
+            |q, _, _| {
+                let edfa = Edfa { gain_db: q.gain_db, nf_db: q.nf_db, fc_hz: q.fc_hz, band: q.band.parse()? };
+                edfa.check()?;
+                Ok(Box::new(EdfaStage(edfa)))
+            },
         ),
         builtin!(
             OpticalChannel, "soa", "Semiconductor optical amplifier: the lumped gain dynamics of Agrawal and Olsson, with its chirp (no ASE), one gain for both polarisations.", SoaBlock, needs [Samples], gives [],
@@ -267,6 +273,7 @@ block_params! {
         gain_db: f64 [required] "dB", "gain";
         nf_db: f64 [4.5] "dB", "noise figure";
         fc_hz: f64 [193.1e12] "Hz" > 0, "carrier frequency";
+        band: String ["C"] one_of ["C", "L"], "the band of the amplifier: C (1530–1565 nm) or L (1565–1625 nm)";
     }
 }
 

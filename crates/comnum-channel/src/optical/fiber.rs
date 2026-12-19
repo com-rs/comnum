@@ -61,11 +61,11 @@
 //!
 //! 1. G. P. Agrawal, *Nonlinear Fiber Optics*, 5th ed., Academic Press, 2013.
 
-use super::edfa::Edfa;
 use super::raman::{FieldSpan, LumpedRaman, Raman};
 use comnum_core::ensure;
 use comnum_core::prelude::*;
 use comnum_dsp::compensation::dbp::Dbp;
+use comnum_hardware::optical::edfa::{Edfa, ErbiumBand};
 use comnum_math::fft;
 use comnum_math::nlse::{
     FieldGain, ManakovSplitStep, Medium, NonlinearStep, PropagationOptions, SamplingCheck, SplitStepF32, StepRule,
@@ -177,9 +177,21 @@ impl FiberParams {
         self.alpha_db_km * self.span_km
     }
 
-    /// The EDFA after every span: gain `α_dB L`, the noise figure and carrier of the link.
+    /// The EDFA after every span: gain `α_dB L`, the noise figure and carrier of the
+    /// link, in the erbium band of the carrier (the C band when the carrier is in
+    /// neither, which [`FiberParams::check_edfa_band`] refuses).
     pub fn span_edfa(&self) -> Edfa {
-        Edfa { gain_db: self.span_gain_db(), nf_db: self.nf_db, fc_hz: self.fc_hz }
+        let band = ErbiumBand::of_frequency(self.fc_hz).unwrap_or_default();
+        Edfa { gain_db: self.span_gain_db(), nf_db: self.nf_db, fc_hz: self.fc_hz, band }
+    }
+
+    /// Check that an EDFA can amplify the carrier of the link: a span with a loss needs
+    /// a carrier in the C or L band ([`Edfa::check_band`]).
+    ///
+    /// # Errors
+    /// [`Error::Config`] for a carrier outside both bands.
+    pub fn check_edfa_band(&self) -> Result<()> {
+        if self.span_gain_db() == 0.0 { Ok(()) } else { self.span_edfa().check_band() }
     }
 
     /// Effective length of one span `(1 - e^{-αL})/α` (km).
@@ -262,6 +274,21 @@ impl Amplification {
         }
     }
 
+    /// Check that the amplification can amplify the carrier of `fiber`: an EDFA, alone
+    /// or after a lumped Raman module, needs a carrier in its band
+    /// ([`FiberParams::check_edfa_band`]); the ideal gain, no amplification and a Raman
+    /// module without EDFA take any carrier.
+    ///
+    /// # Errors
+    /// As [`FiberParams::check_edfa_band`].
+    pub fn check(&self, fiber: &FiberParams) -> Result<()> {
+        match self {
+            Amplification::Edfa => fiber.check_edfa_band(),
+            Amplification::Raman(m) if m.edfa_nf_db.is_some() => fiber.check_edfa_band(),
+            _ => Ok(()),
+        }
+    }
+
     /// The name of the amplification: `edfa`, `ideal`, `none` or `raman`.
     pub fn name(&self) -> &'static str {
         match self {
@@ -278,7 +305,7 @@ impl Amplification {
     /// fibre and, with its EDFA, restores the span `α L` of `fiber`.
     ///
     /// # Errors
-    /// As [`Edfa::apply`] and [`super::raman::Raman::solve`].
+    /// As [`Edfa::apply`], [`Edfa::apply_noiseless`] and [`super::raman::Raman::solve`].
     pub fn apply(
         &self,
         e: &mut [C64],
@@ -296,7 +323,7 @@ impl Amplification {
                 }
                 match rng {
                     Some(r) => amp.apply(e, fs, r)?,
-                    None => amp.apply_noiseless(e),
+                    None => amp.apply_noiseless(e)?,
                 }
             }
             Amplification::Ideal => {
@@ -345,6 +372,8 @@ pub(crate) fn amplified_spans(
     mut rng: Option<&mut Rng>,
     mut span: impl FnMut(usize, &mut [&mut Vec<C64>], Option<&FieldSpan>) -> Result<usize>,
 ) -> Result<usize> {
+    // a carrier the amplifiers cannot amplify fails before the first span
+    amplification.check(fiber)?;
     let mut total = 0;
     for k in 0..fiber.n_spans {
         // the gain that restores the loss of the span at every bin, for a lumped module
@@ -681,6 +710,32 @@ pub(crate) mod tests {
         let mut y = x.to_vec();
         s.propagate_f32(&mut y, fs, rng).unwrap();
         y
+    }
+
+    /// The EDFAs of a link at 1310 nm refuse its carrier before the first span (ADR
+    /// 0018), in double and single precision, and leave the field; an ideal gain, no
+    /// amplification and a link in the L band propagate.
+    #[test]
+    fn the_edfas_of_a_link_refuse_a_carrier_outside_their_band() {
+        let o_band = FiberParams { fc_hz: comnum_math::nm2hz(1310.0), n_spans: 2, ..FiberParams::default() };
+        let x: Vec<C64> = Rng::new(3).complex_noise(256, 1e-3);
+        let link = |fiber: &FiberParams, amplification| Ssfm {
+            amplification,
+            check_sampling: false,
+            ..Ssfm::new(fiber.clone(), 10.0)
+        };
+        let mut y = x.clone();
+        let err = link(&o_band, Amplification::Edfa).propagate(&mut y, 64e9, Some(&mut Rng::new(1))).unwrap_err();
+        assert!(err.to_string().contains("1310.0 nm"), "{err}");
+        assert_eq!(y, x, "the field is left as it was");
+        assert!(link(&o_band, Amplification::Edfa).propagate_f32(&mut y, 64e9, None).is_err());
+        assert!(o_band.check_edfa_band().is_err());
+        for amplification in [Amplification::Ideal, Amplification::None] {
+            assert!(link(&o_band, amplification).propagate(&mut y.clone(), 64e9, None).is_ok());
+        }
+        let l_band = FiberParams { fc_hz: comnum_math::nm2hz(1590.0), ..o_band };
+        assert_eq!(l_band.span_edfa().band, ErbiumBand::L);
+        assert!(link(&l_band, Amplification::Edfa).propagate(&mut y, 64e9, Some(&mut Rng::new(1))).is_ok());
     }
 
     #[test]

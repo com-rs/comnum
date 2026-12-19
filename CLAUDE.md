@@ -12,7 +12,8 @@ in [docs/adr/](docs/adr/). Read the guide before adding a block or a crate.
   `comnum-hardware`, `comnum-metrics`; 3 `comnum-sim`; 4 `comnum-spec`, `comnum-systems`, `comnum`.
   Crates of one layer never depend on each other, except `comnum-waveform`,
   `comnum-metrics` (ADR 0007) and `comnum-mimo` (ADR 0008) towards `comnum-mapping`,
-  `comnum-waveform → comnum-mimo` (ADR 0009) and `comnum-spec → comnum-systems` (ADR 0010). A new
+  `comnum-waveform → comnum-mimo` (ADR 0009), `comnum-spec → comnum-systems` (ADR 0010) and
+  `comnum-channel → comnum-hardware` (ADR 0018, the amplifiers of a link). A new
   edge needs an ADR.
 - **Foundation:** the generic numerics are the crates of dspnum (`dspnum-core`,
   `dspnum-math`, `dspnum-signal`, repository `com-rs/dspnum`, checked out in `../dspnum-rs`), re-exported at their former

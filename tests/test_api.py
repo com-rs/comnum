@@ -487,6 +487,14 @@ INVALID = {
         None,
         lambda: comnum.Edfa(gain_db=10.0, nf_db=2.0).apply(np.ones(4), 1e9, comnum.Rng(0)),
     ),
+    # an EDFA amplifies its C or L band only (ADR 0018)
+    "edfa_out_of_band": (
+        "1310.0 nm",
+        lambda: comnum.Edfa(gain_db=10.0, fc_hz=299_792_458.0 / 1310e-9).apply(
+            np.ones(4), 1e9, comnum.Rng(0)
+        ),
+    ),
+    "edfa_band": ("C or L", lambda: comnum.Edfa(band="O")),
     "equalizer_shape": (
         "2-D",
         lambda: comnum.adaptive_equalizer(np.ones((2, 2, 2)), comnum.Constellation("qam", 4)),
@@ -548,7 +556,7 @@ def test_every_class_has_a_repr_and_the_values_pickle():
         assert np.array_equal(clone.uniform(4), copy.copy(rng).uniform(4))
     values = (
         comnum.FiberParams(n_spans=3, span_km=50.0),
-        comnum.Edfa(gain_db=15.0),
+        comnum.Edfa(gain_db=15.0, fc_hz=190e12, band="L"),
         comnum.Photodiode(filter_kind="gauss", ideal=True),
         comnum.PinFetReceiver.komine2004(),
         comnum.DirectDetectionReceiver(apd_gain=10.0, ionization_ratio=0.3),

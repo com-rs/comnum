@@ -28,7 +28,7 @@ revisit the principles before bending the structure.
    multi-stream blocks apply them stream by stream (`Signal::map_streams`).
 3. **Dependencies point downward only.** Foundation crates know nothing about the
    crates above them. Two crates of the same layer do not depend on each other unless
-   an ADR records the edge (four do, ADRs 0007–0010). If a block needs a sibling, the
+   an ADR records the edge (five do, ADRs 0007–0010 and 0018). If a block needs a sibling, the
    shared part moves one layer down.
 4. **Propagation and hardware are separate concerns.** `comnum-channel` models the
    medium; `comnum-hardware` models component non-idealities. Any impairment combines
@@ -94,10 +94,10 @@ comnum/
 │   │   ├── multipath          # TDL profiles, the delay–Doppler channel and its model
 │   │   ├── cdl/               # 3GPP TR 38.901 (tables, array)
 │   │   ├── owc/               # optical wireless: indoor (rooms, VLC), atmospheric (FSO)
-│   │   └── optical/           # fiber, manakov, pmd, edfa, gn, raman/   [feature: optical]
+│   │   └── optical/           # fiber, manakov, pmd, gn, raman/   [feature: optical]
 │   ├── comnum-hardware/
 │   │   ├── amplifier  oscillator  iq  converter
-│   │   └── optical            # laser, modulators, photodiode, receiver [feature: optical]
+│   │   └── optical            # laser, modulators, edfa, soa, photodiode, receiver [feature: optical]
 │   ├── comnum-metrics/           # errors, information, spectrum, blind, stability
 │   │  ── Layer 3: simulation ──────────────────────────────────────────────
 │   ├── comnum-sim/               # scenario, grid, runner, stopping, callbacks, loggers, stats,
@@ -143,8 +143,8 @@ contain" column is as binding as the first one.
 | `comnum-mapping` | 2 | Constellations, labelling, hard and soft demapping, differential PSK, sources, the closed forms of error and information rates (BICM cutoff rates, imperfect channel estimates included) | Pulse shaping or framing | 0 |
 | `comnum-waveform` | 2 | Time–frequency structure: OFDM and its grid, PAPR, CE-OFDM, CPM, CSS, FBMC/OQAM, UFMC, OTFS | Channel models; MIMO detection algorithms | 0, 1, `comnum-mapping`, `comnum-mimo` (ADR 0009) |
 | `comnum-mimo` | 2 | Detection (message passing included), the receiver of a link, space-time codes, precoding, capacity | Waveform-specific resource mapping | 0, `comnum-mapping` (ADR 0008) |
-| `comnum-channel` | 2 | Propagation media: AWGN, fading, spatial correlation, TDL and CDL multipath, delay–Doppler channels, optical fibre, optical wireless (indoor rooms, free-space optics) | Component non-idealities | 0, 1 |
-| `comnum-hardware` | 2 | Transmitter and receiver non-idealities, electrical and optical: amplifiers, oscillators, IQ imbalance, converters, lasers, modulators, photodiodes | Propagation effects | 0, 1 |
+| `comnum-channel` | 2 | Propagation media: AWGN, fading, spatial correlation, TDL and CDL multipath, delay–Doppler channels, optical fibre and its amplified spans, Raman amplification, optical wireless (indoor rooms, free-space optics) | Component non-idealities (the amplifiers of a link are taken from `comnum-hardware`) | 0, 1, `comnum-hardware` (ADR 0018) |
+| `comnum-hardware` | 2 | Transmitter and receiver non-idealities, electrical and optical: amplifiers (electrical; optical: EDFA, SOA), oscillators, IQ imbalance, converters, lasers, modulators, photodiodes | Propagation effects | 0, 1 |
 | `comnum-metrics` | 2 | Error counts and rates, SNR, EVM, information rates, metrics of spectra (ACLR), blind estimates (cumulants, modulation classification, the SNR), the frequency stability of oscillators (Allan variances) | Simulation control flow | 0, 1, `comnum-mapping` (ADR 0007), `dspnum-math` |
 | `comnum-sim` | 3 | Monte Carlo engine, grids, stopping rules, callbacks, loggers, statistics | Physical-layer algorithms | 0 (`rayon`) |
 | `comnum-spec` | 4 | Specifications, their blocks and registry, verification, operating-point search, recordings I/O, the `comnum` command (ADR 0004) | Algorithms of the blocks (they live in layers 0–2) | 0–3, `comnum-systems` (ADR 0010); `serde`, `serde_json`, `serde_norway` (YAML), `toml` |
@@ -154,7 +154,8 @@ contain" column is as binding as the first one.
 `comnum-math` depends on `comnum-core` for `C64` only; both are layer 0. Layer 2 has four
 sibling edges, all recorded: `comnum-metrics → comnum-mapping` (ADR 0007), `comnum-mimo →
 comnum-mapping` (ADR 0008), `comnum-waveform → comnum-mapping` and `comnum-waveform → comnum-mimo`
-(ADR 0009). In layer 4, `comnum-spec → comnum-systems` (ADR 0010). Any new edge between two
+(ADR 0009), and `comnum-channel → comnum-hardware` for the amplifiers of an amplified link
+(ADR 0018). In layer 4, `comnum-spec → comnum-systems` (ADR 0010). Any new edge between two
 crates of one layer requires an ADR.
 
 The Python extension (`bindings/comnum-py`) depends on the facade and adds no algorithm:
@@ -233,6 +234,8 @@ The following cases are settled. Treat them as precedent.
 | Maximum Doppler shift of a speed | `comnum_channel::multipath::max_doppler_hz` | A property of the medium, used by the CDL channel and the tests |
 | Spherical angles to a direction | `comnum_math::geometry::from_spherical` | No communication meaning; shared by the CDL arrays and the indoor optical channel |
 | The loop over the spans of an optical link (amplifiers, Raman) | `comnum_channel::optical::fiber::amplified_spans` (crate-private) | One loop for `Ssfm`, `ManakovSsfm` and `pmd::ManakovPmd` |
+| The optical amplifiers that are devices: the EDFA and its band, the SOAs | `comnum_hardware::optical::{edfa, soa, wideband_soa}` | Components (ADR 0018); the amplified link takes its EDFA from there, and Raman amplification, the pumped fibre, stays in `comnum_channel::optical::raman` |
+| The band in which a model holds | The model itself (`Edfa::check_band`) | An amplifier valid in one band refuses a carrier outside it with `Error::Config`; a model computed from the wavelength (the wideband SOA, Raman) needs none |
 
 ## Naming conventions
 

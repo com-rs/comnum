@@ -32,10 +32,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, reason = "test code: a failure is a test failure")]
 
 use comnum::C64;
-use comnum::channel::optical::edfa::ase_density;
 use comnum::channel::optical::fiber::{FiberParams, Precision, Ssfm};
 use comnum::core::rng::Rng;
 use comnum::dsp::filter::rrc_spectrum;
+use comnum::hardware::optical::edfa::ase_density;
 use comnum::math::fft::{fft, ifft};
 use comnum::math::nlse::{NonlinearStep, StepRule};
 use comnum::math::{db2lin, dbm2w, lin2db};

@@ -185,10 +185,10 @@ pub use gain::{RamanGain, RamanResponse};
 pub use lumped::LumpedRaman;
 pub use rin::RinTransfer;
 
-use super::edfa::ase_density;
 use super::fiber::{Amplification, FiberParams};
 use comnum_core::Result;
 use comnum_core::rng::Rng;
+use comnum_hardware::optical::edfa::ase_density;
 use comnum_math::{C64, PLANCK, db2lin, fft, lin2db, nm2hz, np2db, trapezoid_uniform};
 
 /// The direction of propagation of a pump.
@@ -1142,10 +1142,10 @@ mod tests {
 
     #[test]
     fn without_pumps_nor_isrs_the_raman_links_are_the_edfa_links() {
-        use super::super::edfa::Edfa;
         use super::super::fiber::Ssfm;
         use super::super::manakov::ManakovSsfm;
         use comnum_core::signal::DualPol;
+        use comnum_hardware::optical::edfa::Edfa;
         use comnum_math::nlse::StepRule;
         let fiber = FiberParams { n_spans: 2, span_km: 50.0, ..FiberParams::default() };
         let (fs, n) = (64e9, 1024);
@@ -1181,7 +1181,8 @@ mod tests {
             Ssfm { raman: none, check_sampling: false, ..Ssfm::new(FiberParams { n_spans: 1, ..fiber.clone() }, 1.0) };
         let y = crate::optical::fiber::tests::propagated(&e, &silent, fs, Some(&mut Rng::new(9)));
         let var = y.iter().map(C64::norm_sqr).sum::<f64>() / y.len() as f64;
-        let expected = Edfa { gain_db: 10.0, nf_db: fiber.nf_db, fc_hz: fiber.fc_hz }.noise_variance(fs);
+        let expected =
+            Edfa { gain_db: 10.0, nf_db: fiber.nf_db, fc_hz: fiber.fc_hz, ..Edfa::default() }.noise_variance(fs);
         assert!((var / expected - 1.0).abs() < 0.02, "{var} vs {expected}");
     }
 

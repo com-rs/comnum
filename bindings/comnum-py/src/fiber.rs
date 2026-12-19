@@ -3,7 +3,6 @@
 
 use crate::rng::PyRng;
 use crate::{CArr, CMat, IntoPy, carr, cvec, json, mat, py_bool, rng_of, streams_in};
-use comnum::channel::optical::edfa::Edfa;
 use comnum::channel::optical::fiber::FiberParams;
 use comnum::channel::optical::fiber::{self as channels, Amplification, Precision, Ssfm};
 use comnum::channel::optical::manakov::ManakovSsfm;
@@ -11,6 +10,7 @@ use comnum::channel::optical::pmd::{ManakovPmd, PmdLink};
 use comnum::channel::optical::raman::Raman;
 use comnum::core::signal::DualPol;
 use comnum::dsp::compensation::dbp::{Dbp, NonlinearLength, power_filter};
+use comnum::hardware::optical::edfa::{Edfa, ErbiumBand};
 use comnum::math::nlse::{NonlinearStep, StepDistribution, StepRule, StepUpdate};
 use comnum::spec::blocks::BuildContext;
 use pyo3::exceptions::PyValueError;
@@ -217,7 +217,7 @@ wrapper_methods! {
     }
 }
 
-/// An ideal erbium-doped fibre amplifier: flat gain and white ASE.
+/// An ideal erbium-doped fibre amplifier: flat gain over its band and white ASE.
 ///
 /// The spontaneous-emission factor :math:`n_{\mathrm{sp}}` and the variance
 /// :math:`\sigma^2` of the complex Gaussian noise the ASE adds per sample at the sampling
@@ -230,16 +230,25 @@ wrapper_methods! {
 ///     \sigma^2 &= (G - 1)\, n_{\mathrm{sp}}\, h f_c f_s
 ///     \end{aligned}
 ///
-/// ([1]_, eq. (54); OptiCommPy `edfa`). The defaults are those of OptiCommPy.
+/// ([1]_, eq. (54); OptiCommPy `edfa`). The defaults are those of OptiCommPy. Erbium
+/// amplifies around 1.55 µm only: the amplifier is built for the C band (1530–1565 nm)
+/// or the L band (1565–1625 nm) of [2]_, and :meth:`apply` refuses a carrier outside
+/// its band. Inside the band the gain is flat.
 ///
 /// Args:
 ///     gain_db (float): gain (dB, positive).
 ///     nf_db (float): noise figure (dB, at least 3 dB).
-///     fc_hz (float): carrier frequency (Hz).
+///     fc_hz (float): carrier frequency (Hz), inside the band.
+///     band (str): the band of the amplifier, ``"C"`` or ``"L"``.
+///
+/// Raises:
+///     ValueError: for a band other than C and L.
 ///
 /// References:
 ///     .. [1] Essiambre et al., "Capacity limits of optical fiber networks," *J. Lightw.
 ///        Technol.*, 28(4), 2010.
+///     .. [2] ITU-T, *Optical system design and engineering considerations*, G-series
+///        Recommendations, Supplement 39, 2016.
 #[pyclass(name = "Edfa", module = "comnum")]
 #[derive(Clone)]
 pub struct PyEdfa {
@@ -257,9 +266,22 @@ wrapper_methods! {
     }
 
     #[new]
-    #[pyo3(signature = (*, gain_db = Edfa::default().gain_db, nf_db = Edfa::default().nf_db, fc_hz = Edfa::default().fc_hz))]
-    fn new(gain_db: f64, nf_db: f64, fc_hz: f64) -> Self {
-        PyEdfa { inner: Edfa { gain_db, nf_db, fc_hz } }
+    #[pyo3(signature = (*, gain_db = Edfa::default().gain_db, nf_db = Edfa::default().nf_db, fc_hz = Edfa::default().fc_hz, band = "C"))]
+    fn new(gain_db: f64, nf_db: f64, fc_hz: f64, band: &str) -> PyResult<Self> {
+        let band: ErbiumBand = band.parse().py()?;
+        Ok(PyEdfa { inner: Edfa { gain_db, nf_db, fc_hz, band } })
+    }
+
+    /// str: The band of the amplifier, ``"C"`` or ``"L"`` (read and write).
+    #[getter]
+    fn band(&self) -> &'static str {
+        self.inner.band.name()
+    }
+
+    #[setter]
+    fn set_band(&mut self, band: &str) -> PyResult<()> {
+        self.inner.band = band.parse().py()?;
+        Ok(())
     }
 
     /// float: Spontaneous-emission factor :math:`n_{\mathrm{sp}}`.
@@ -301,7 +323,8 @@ wrapper_methods! {
     ///     numpy.ndarray: the amplified field (complex128).
     ///
     /// Raises:
-    ///     ValueError: for a gain that is not positive or a noise figure below 3 dB.
+    ///     ValueError: for a gain that is not positive, a noise figure below 3 dB or a
+    ///         carrier outside the band.
     fn apply<'py>(
         &self,
         py: Python<'py>,
@@ -316,7 +339,7 @@ wrapper_methods! {
 
     fn __repr__(&self) -> String {
         let e = &self.inner;
-        format!("comnum.Edfa(gain_db={}, nf_db={}, fc_hz={:e})", e.gain_db, e.nf_db, e.fc_hz)
+        format!("comnum.Edfa(gain_db={}, nf_db={}, fc_hz={:e}, band={:?})", e.gain_db, e.nf_db, e.fc_hz, e.band.name())
     }
 
     fn __getnewargs_ex__<'py>(&self, py: Python<'py>) -> PyResult<((), Bound<'py, PyDict>)> {
@@ -324,6 +347,7 @@ wrapper_methods! {
         kw.set_item("gain_db", self.inner.gain_db)?;
         kw.set_item("nf_db", self.inner.nf_db)?;
         kw.set_item("fc_hz", self.inner.fc_hz)?;
+        kw.set_item("band", self.inner.band.name())?;
         Ok(((), kw))
     }
 }

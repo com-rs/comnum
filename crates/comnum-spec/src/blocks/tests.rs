@@ -148,6 +148,10 @@ fn example(b: &str, p: &str) -> Option<Json> {
         ("ce_ofdm_rx", "receiver") => json!("enhanced"),
         ("scope", "view") => json!("spectrum"),
         ("scope", "max_samples" | "nfft") => json!(64),
+        // the EDFA is checked when it is built: a carrier in its band, a noise figure of 3 dB at least
+        ("edfa", "band") => json!("L"),
+        ("edfa", "fc_hz") => json!(190e12),
+        ("edfa", "nf_db") => json!(4.5),
         ("wideband_soa", "start") => json!("first_sample"),
         ("wideband_soa", "ase_modes") => json!(2),
         (_, "h") => json!([[1.0, 0.0]]),
@@ -730,4 +734,18 @@ fn the_wideband_soa_block_amplifies_both_polarisations_with_one_carrier_density(
         assert!((a - b).norm() < 1e-12 * b.norm().max(1e-3));
     }
     assert!(build(&json!({"type": "wideband_soa", "start": "later"}), &BuildContext::default()).is_err());
+}
+
+/// An EDFA whose carrier is outside its band is refused when the specification is built,
+/// before any frame (ADR 0018).
+#[test]
+fn an_edfa_outside_its_band_is_refused_when_built() {
+    let at = |fc_hz: f64, band: &str| {
+        build(&json!({"type": "edfa", "gain_db": 20.0, "fc_hz": fc_hz, "band": band}), &BuildContext::default())
+    };
+    assert!(at(193.1e12, "C").is_ok());
+    let err = at(comnum_math::nm2hz(1310.0), "C").err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(err.contains("1310.0 nm"), "{err}");
+    assert!(at(193.1e12, "L").is_err());
+    assert!(at(193.1e12, "O").is_err());
 }

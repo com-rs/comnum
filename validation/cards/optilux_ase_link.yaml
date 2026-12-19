@@ -13,7 +13,7 @@ description: >
   without dispersion nor Kerr effect, each followed by an amplifier of 30 dB gain and
   6 dB noise figure at 1550 nm; a root-raised-cosine matched filter, the sample at the
   symbol instant, the least-squares gain, hard decisions. comnum's chain (the EDFA of
-  comnum_channel::optical::edfa, the pulse on the periodic block) runs 200 independent
+  comnum_hardware::optical::edfa, the pulse on the periodic block) runs 200 independent
   blocks of 1024 symbols per polarisation, every span's noise drawn anew, and measures
   the data-aided SNR (Es/N0 per polarisation) and the bit error rate after 10, 20, 30,
   40 and 50 spans. The expected values are Optilux's SNR estimates (recording) and the

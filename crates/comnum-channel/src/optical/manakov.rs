@@ -4,7 +4,7 @@
 //!
 //! Every span of length $L_{\mathrm{span}}$ is followed by an EDFA of gain $\alpha
 //! L_{\mathrm{span}}$ that adds ASE noise of the same variance to both polarisations
-//! (see [`super::edfa::Edfa`]), a noiseless gain, or nothing. With the adaptive step of the
+//! (see [`Edfa`](comnum_hardware::optical::edfa::Edfa)), a noiseless gain, or nothing. With the adaptive step of the
 //! nonlinear phase rotation, the steps are short at the beginning of the spans and
 //! long at their end, where the power has decayed.
 //!

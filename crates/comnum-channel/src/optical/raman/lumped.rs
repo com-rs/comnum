@@ -45,7 +45,7 @@
 //!   Rayleigh coupling of the module fibre ([`Raman::rayleigh_db_km`], larger in DCF
 //!   than in transmission fibre);
 //! - an optional **EDFA stage** (the hybrid Raman/EDFA module), whose gain brings the
-//!   signals back to their launch power and whose ASE is that of [`super::super::edfa`];
+//!   signals back to their launch power and whose ASE is that of [`edfa`](comnum_hardware::optical::edfa);
 //! - the **Kerr nonlinearity of the module fibre**: a DCF module carries the signals
 //!   at a power that grows along it in a fibre of small area, and its self- and
 //!   cross-phase modulation and four-wave mixing are measurable (Iqbal et al. 2019,
@@ -251,12 +251,12 @@ impl Amplification {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::optical::edfa::ase_density;
     use crate::optical::fiber::{Ssfm, linear_fiber_channel};
     use crate::optical::gn::{GnModel, WdmSpectrum};
     use crate::optical::manakov::ManakovSsfm;
     use crate::optical::raman::{Direction, RamanGain, RamanPump};
     use comnum_core::signal::DualPol;
+    use comnum_hardware::optical::edfa::ase_density;
     use comnum_math::{bisect, db2lin, db2np, dbm2w, fft, lin2db, nm2hz};
 
     /// A dispersion-compensating module: `length_km`, `alpha_s`/`alpha_p` (dB/km),

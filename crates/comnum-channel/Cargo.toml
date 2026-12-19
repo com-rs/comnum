@@ -1,6 +1,6 @@
 [package]
 name = "comnum-channel"
-description = "Propagation media of comnum: AWGN, flat and multipath fading, TDL and CDL channels of 3GPP TR 38.901, delay–Doppler channels, optical fibre (linear, split-step, Manakov-PMD, EDFA, Raman, GN and EGN models), optical wireless (indoor rooms, free-space optics)"
+description = "Propagation media of comnum: AWGN, flat and multipath fading, TDL and CDL channels of 3GPP TR 38.901, delay–Doppler channels, optical fibre (linear, split-step, Manakov-PMD, amplified spans, Raman, GN and EGN models), optical wireless (indoor rooms, free-space optics)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -24,10 +24,12 @@ workspace = true
 comnum-core.workspace = true
 comnum-math.workspace = true
 comnum-dsp.workspace = true
+# the amplifiers of an amplified link (docs/adr/0018-optical-amplifiers-are-components.md)
+comnum-hardware = { workspace = true, optional = true, default-features = false }
 num-complex.workspace = true
 ndarray.workspace = true
 
 [features]
 default = ["optical"]
-# optical fibre: linear channel, split-step Fourier, Manakov-PMD, EDFA
-optical = []
+# optical fibre: linear channel, split-step Fourier, Manakov-PMD, amplified spans (with the EDFA of comnum-hardware)
+optical = ["dep:comnum-hardware", "comnum-hardware/optical"]
