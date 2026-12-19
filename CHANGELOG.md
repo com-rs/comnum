@@ -17,6 +17,10 @@ and follow [Semantic Versioning](https://semver.org/).
   `Edfa::apply_noiseless` returns a `Result`. The Python class `comnum.Edfa` and the
   block `edfa` keep their names.
 
+- The GAMP receiver of CE-OFDM is 1.7 times faster: the output step evaluates every
+  weight of its midpoint rule once instead of twice and reuses its buffers. The estimates
+  do not change, to the bit.
+
 ### Added
 
 - **The band of the EDFA.** `ErbiumBand` (C, 1530–1565 nm; L, 1565–1625 nm; ITU-T

@@ -118,7 +118,13 @@ const MAX_QUADRATURE_POINTS: usize = 4096;
 
 /// The mean and variance of `x` under the message `N(p, tp)` and the likelihood
 /// `exp(c cos(κx - ψ))` (see the module).
+#[cfg(test)]
 fn output_moments(p: f64, tp: f64, c: f64, psi: f64, kappa: f64, points: usize) -> (f64, f64) {
+    output_moments_in(p, tp, c, psi, kappa, points, &mut Vec::new())
+}
+
+/// [`output_moments`] with a buffer that is reused from sample to sample.
+fn output_moments_in(p: f64, tp: f64, c: f64, psi: f64, kappa: f64, points: usize, buf: &mut Vec<f64>) -> (f64, f64) {
     let sd = tp.sqrt();
     if c <= 0.0 {
         return (p, tp);
@@ -132,14 +138,15 @@ fn output_moments(p: f64, tp: f64, c: f64, psi: f64, kappa: f64, points: usize) 
         let m_lo = ((kappa * (p - spread) - psi) / TAU).floor() as i64;
         let m_hi = ((kappa * (p + spread) - psi) / TAU).ceil() as i64;
         let (mut s0, mut s1, mut s2) = (0.0, 0.0, 0.0);
-        let mut terms = Vec::with_capacity((m_hi - m_lo + 1) as usize);
+        buf.clear();
         for m in m_lo..=m_hi {
             let mu = (psi + TAU * m as f64) / kappa;
-            terms.push((mu, -(mu - p).powi(2) / (2.0 * (tp + v))));
+            buf.push(-(mu - p).powi(2) / (2.0 * (tp + v)));
         }
-        let top = terms.iter().map(|t| t.1).fold(f64::NEG_INFINITY, f64::max);
+        let top = buf.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let var = tp * v / (tp + v);
-        for (mu, lw) in terms {
+        for (m, &lw) in (m_lo..=m_hi).zip(buf.iter()) {
+            let mu = (psi + TAU * m as f64) / kappa;
             let w = (lw - top).exp();
             let mean = (mu * tp + p * v) / (tp + v);
             s0 += w;
@@ -157,11 +164,14 @@ fn output_moments(p: f64, tp: f64, c: f64, psi: f64, kappa: f64, points: usize) 
     let h = span / n as f64;
     let z0 = p - QUADRATURE_HALF_WIDTH * sd;
     let logw = |z: f64| -(z - p).powi(2) / (2.0 * tp) + c * (kappa * z - psi).cos();
-    let top = (0..n).map(|i| logw(z0 + (i as f64 + 0.5) * h)).fold(f64::NEG_INFINITY, f64::max);
+    // every log-weight once: the maximum, then the sums
+    buf.clear();
+    buf.extend((0..n).map(|i| logw(z0 + (i as f64 + 0.5) * h)));
+    let top = buf.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let (mut s0, mut s1, mut s2) = (0.0, 0.0, 0.0);
-    for i in 0..n {
+    for (i, &lw) in buf.iter().enumerate() {
         let z = z0 + (i as f64 + 0.5) * h;
-        let w = (logw(z) - top).exp();
+        let w = (lw - top).exp();
         s0 += w;
         s1 += w * z;
         s2 += w * z * z;
@@ -225,6 +235,7 @@ impl Gamp {
         let mut s_hat = vec![0.0; n];
         let mut ts = 0.0;
         let likelihood: Vec<(f64, f64)> = r.iter().map(|v| (2.0 * v.norm() / noise_var, v.arg())).collect();
+        let mut buf = Vec::new();
         for t in 0..self.iterations {
             // output linear and nonlinear steps
             let tp = 2.0 * tu;
@@ -232,7 +243,7 @@ impl Gamp {
             let mut ts_new = 0.0;
             for (i, (&(cn, psi), x)) in likelihood.iter().zip(&au).enumerate() {
                 let p = x - tp * s_hat[i];
-                let (z, tz) = output_moments(p, tp, cn, psi, kappa, self.points);
+                let (z, tz) = output_moments_in(p, tp, cn, psi, kappa, self.points, &mut buf);
                 let s = (z - p) / tp;
                 s_hat[i] = if t == 0 { s } else { (1.0 - beta) * s_hat[i] + beta * s };
                 // a posterior variance above the prior one is a rounding error
