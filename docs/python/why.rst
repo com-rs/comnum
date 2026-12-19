@@ -128,7 +128,7 @@ Rust checks memory safety at compile time, and ``unsafe`` code is forbidden in e
    * - Unit tests of the crates
      - 868
    * - Unit tests of its foundation, dspnum
-     - 68
+     - 69
    * - Validation tests (against papers, standards and tools)
      - 226
    * - Python tests (functions; many are parametrised)

@@ -13,6 +13,11 @@ and follow [Semantic Versioning](https://semver.org/).
 - The foundation moves to dspnum, a repository of its own ([com-rs/dspnum](https://github.com/com-rs/dspnum)) with the history
   of every file: `dspnum-core`, `dspnum-math`, `dspnum-signal` (ADR 0017). The paths are
   kept (comnum re-exports every moved module and function), no result changes.
+- dspnum 0.1.1 at least: an FFT gives the same bits whatever lengths the thread planned
+  before (on x86 the AVX planner of `rustfft` built a length on the transforms it already
+  held). The scripts of `docs/python/chains/` now give the numbers of their specifications
+  on Linux too, where the carrier synchronisation tutorial differed in the last bits
+  (EVM 6.89e-3 against 6.86e-3). Results on aarch64 do not change.
 
 ### Added
 
