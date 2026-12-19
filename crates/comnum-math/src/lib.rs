@@ -4,8 +4,8 @@
 //! solver of the nonlinear Schrödinger equation. Nothing here knows what a symbol or a
 //! channel is: the crates above give these methods their meaning.
 //!
-//! The generic methods ([`fft`], [`geometry`], [`linalg`], [`polynomial`],
-//! [`quadrature`], [`search`], [`sequences`], [`special`], [`stats`], the root functions
+//! The generic methods ([`fft`], [`geometry`], [`ils`], [`linalg`], [`polynomial`],
+//! [`quadrature`], [`search`], [`sequences`], [`sparse`], [`special`], [`stats`], the root functions
 //! and the physical constants) are those of `dspnum-math`, the foundation shared with
 //! sennum, re-exported here at their former paths (ADR 0017); the coding, the decision
 //! and the fibre ([`bigint`], [`bits`], [`gf2`], [`gf2m`], [`log_domain`], [`nearest`],
@@ -19,6 +19,8 @@
 //! | [`geometry`] | vectors of the three-dimensional space: scalar product, norm, direction |
 //! | [`linalg`] | QR, Cholesky, Hermitian systems, the SVD and the eigenvalues of small complex matrices |
 //! | [`polynomial`] | the value and the roots of a polynomial with complex coefficients |
+//! | [`sparse`] | the LASSO (ISTA, FISTA, coordinate descent, ADMM, the LARS path) and orthogonal matching pursuit |
+//! | [`ils`] | integer least squares on a finite real alphabet: SIC, the Schnorr–Euchner sphere decoder, K-best |
 //! | [`nearest`] | [`nearest::Slicer`], the nearest point of a finite set |
 //! | [`special`] | special functions: the error function, the Gaussian tail, Fresnel, Bessel, gamma, the exponential integral |
 //! | [`quadrature`] | Simpson's rule, the Gauss–Hermite and Gauss–Legendre rules |
@@ -76,7 +78,7 @@ pub mod nearest;
 pub mod nlse;
 pub mod viterbi;
 
-pub use dspnum_math::{fft, geometry, linalg, polynomial, quadrature, search, sequences, special, stats};
+pub use dspnum_math::{fft, geometry, ils, linalg, polynomial, quadrature, search, sequences, sparse, special, stats};
 
 pub use bits::{bits_to_index, gray, gray_inverse, index_to_bits};
 pub use comnum_core::units::{amp2db, db2amp, db2lin, db2np, dbm2w, lin2db, np2db, w2dbm};

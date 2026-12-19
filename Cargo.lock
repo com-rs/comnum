@@ -368,9 +368,9 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "dspnum-core"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82626f53d04b5fae04b82df4d6843df269a69b5480a1320b8d2772229325df43"
+checksum = "127969b22505029e4d283ea098402a11f251e0a73530b64b53f86845d5f18414"
 dependencies = [
  "ndarray",
  "num-complex",
@@ -379,9 +379,9 @@ dependencies = [
 
 [[package]]
 name = "dspnum-math"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a32f5fbfefc2d8bed77a8fe79d5c05bad4de97981b453621e5ba7dfa93307b24"
+checksum = "a9f7d8d9252804b1e840b0646c44e789d886422c2487e39104fc9f6e17300bb9"
 dependencies = [
  "dspnum-core",
  "ndarray",
@@ -391,9 +391,9 @@ dependencies = [
 
 [[package]]
 name = "dspnum-signal"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d970d0253f55643d6364cc2ceaacdeaffc6ced353fa4de02dc3739c7c03d1356"
+checksum = "6edd4800903a42b4a841bc6c2feb3061c653394574bf810913d73d275f51eb7d"
 dependencies = [
  "dspnum-core",
  "dspnum-math",

@@ -6,6 +6,14 @@ and follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- dspnum 0.1.2: `comnum_math::sparse`, the LASSO (ISTA, FISTA with adaptive restart,
+  coordinate descent, ADMM, the LARS path) and orthogonal matching pursuit, tested against
+  scikit-learn, and `comnum_math::ils`, integer least squares on a finite real alphabet
+  (SIC, the Schnorr–Euchner sphere decoder with a node cap, K-best), re-exported from
+  `dspnum-math`. No result changes.
+
 ## [0.5.0] — 2026-12-18
 
 ### Changed
